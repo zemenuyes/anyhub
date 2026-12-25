@@ -1,0 +1,108 @@
+services:
+  # ── PostgreSQL 16 (Authoritative Database) ──────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: huntiq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in the deployment environment}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in the deployment environment}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the deployment environment}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?Set DB_USER in the deployment environment} -d ${DB_NAME:?Set DB_NAME in the deployment environment}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal-net
+
+  # ── Redis (High-Speed Cache & Worker Queue) ─────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: huntiq-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in the deployment environment}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the deployment environment}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - internal-net
+
+  # ── Go Backend (Sole Authority) ─────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: huntiq-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_PORT: 8080
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:?Set DB_USER in the deployment environment}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the deployment environment}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in the deployment environment}
+      DB_SSLMODE: disable
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the deployment environment}
+      JWT_SECRET: ${JWT_SECRET:?Set a unique JWT_SECRET in the deployment environment}
+      OTP_ENCRYPT_KEY: ${OTP_ENCRYPT_KEY:?Set a unique base64 OTP_ENCRYPT_KEY in the deployment environment}
+      ALLOW_ORIGIN: ${ALLOW_ORIGIN:?Set the public frontend origin in the deployment environment}
+      FRONTEND_URL: ${FRONTEND_URL:?Set the public HTTPS frontend URL in the deployment environment}
+      APP_BASE_URL: ${APP_BASE_URL:?Set the public HTTPS API URL in the deployment environment}
+    ports:
+      # Keep the plain HTTP service reachable only by a host TLS reverse proxy.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal-net
+      - public-net
+
+  # ── Next.js 16 Frontend ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /api/backend
+    container_name: huntiq-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: /api/backend
+      BACKEND_URL: http://backend:8080
+    ports:
+      # Keep the frontend reachable only by a host TLS reverse proxy.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - public-net
+
+networks:
+  internal-net:
+    driver: bridge
+    internal: true
+  public-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:

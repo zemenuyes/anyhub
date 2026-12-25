@@ -1,0 +1,48 @@
+# Secrets — never commit
+backend/.env
+backend/.env.local
+frontend/.env.local
+
+# Dependencies — install via setup.sh
+frontend/node_modules/
+
+# Build output
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+frontend/AGENTS.md
+
+# Go build artifacts and binaries
+backend/bin/
+bin/
+**/bin/
+backend/api
+/api
+backend/cmd/api/api
+!backend/cmd/api/
+backend/tmp/
+tmp/
+**/tmp/
+backend/pgdata/
+pgdata/
+**/pgdata/
+
+# OS
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Uploads (local only)
+backend/uploads/products/
+backend/uploads/*.jpg
+backend/uploads/*.jpeg
+backend/uploads/*.png
+backend/uploads/*.webp
+!backend/uploads/.gitkeep
+
+# Scratch directory
+scratch/
+
+
+# Compiled server binary
+backend/server
