@@ -418,10 +418,21 @@ func RequireRole(role string) fiber.Handler {
 			return fiber.NewError(fiber.StatusForbidden, "insufficient permissions: admin capability required")
 		}
 
-		// In HUNTIQ broker marketplace: all registered non-admin users have unified access to marketplace capabilities (seller, buyer, landlord, renter)
+		// In the HUNTIQ broker marketplace every registered non-admin account holds
+		// the unified marketplace capabilities (seller, buyer, landlord, renter).
+		// When the account carries an explicit capability list — e.g. after an
+		// administrator suspended one capability — that list is authoritative.
 		if role == "seller" || role == "buyer" || role == "landlord" || role == "renter" {
 			userRole, _ := c.Locals("role").(string)
 			if userRole != "" && userRole != "admin" {
+				if caps, ok := c.Locals("capabilities").([]string); ok && len(caps) > 0 {
+					for _, capItem := range caps {
+						if capItem == role {
+							return c.Next()
+						}
+					}
+					return fiber.NewError(fiber.StatusForbidden, "insufficient permissions: "+role+" capability required")
+				}
 				return c.Next()
 			}
 		}

@@ -1233,6 +1233,8 @@
     "intelligent_classification": "Ramaddii ogeessaa",
     "intent_browse_all": "Hunda Qoradhu",
     "intent_buy_rent": "Bituu / Kireeffadhu",
+    "intent_buy": "Bituu",
+    "intent_rent": "Kireeffachuu",
     "intent_heading": "Maal barbaaddaa?",
     "intent_property": "Qabeenya",
     "intent_sell": "Gurguri / Liqeessii",

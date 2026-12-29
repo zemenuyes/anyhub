@@ -44,7 +44,7 @@ export const sellerApi = {
   }, token: string) =>
     fetchAPI<any>('/seller/listing-fee', { method: 'POST', body: JSON.stringify(data), headers: authHeaders(token) }),
   sellerRequestUpgrade: (data: {
-    requested_tier: 'gold' | 'premium'; payment_method: string;
+    requested_tier: 'gold' | 'premium' | 'ultra'; payment_method: string;
     payer_phone: string; reference: string; amount: number; notes?: string;
   }, token: string) =>
     fetchAPI<any>('/seller/upgrade-tier', { method: 'POST', body: JSON.stringify(data), headers: authHeaders(token) }),

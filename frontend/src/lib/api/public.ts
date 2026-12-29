@@ -11,6 +11,8 @@ export interface PublicPaymentSettings {
   telebirr_merchant_phone: string;
   gold_upgrade_price: string;
   premium_upgrade_price: string;
+  /** Admin-configured ULTRA membership upgrade price (ETB) */
+  ultra_upgrade_price?: string;
   buyer_gold_upgrade_price: string;
   buyer_premium_upgrade_price: string;
   min_referral_withdrawal: string;
@@ -20,9 +22,15 @@ export interface PublicPaymentSettings {
   normal_startup_fee: string;
   gold_startup_fee: string;
   premium_startup_fee: string;
+  ultra_startup_fee?: string;
   normal_weekly_increment: string;
   gold_weekly_increment: string;
   premium_weekly_increment: string;
+  ultra_weekly_increment?: string;
+  normal_max_images?: string;
+  gold_max_images?: string;
+  premium_max_images?: string;
+  ultra_max_images?: string;
   company_phone: string;
   company_email: string;
   company_location: string;
@@ -165,4 +173,3 @@ export const publicApi = {
   searchLocationHierarchy: (query: string, lang = 'en') =>
     fetchAPI<any[]>(`/locations/search-hierarchy?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang)}`).then(r => r ?? []),
 };
-

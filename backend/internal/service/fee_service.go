@@ -56,11 +56,11 @@ func DefaultFeeSettings() FeeSettings {
 		NormalStartupFee:       constants.DefaultNormalStartupFee,
 		GoldStartupFee:         constants.DefaultGoldStartupFee,
 		PremiumStartupFee:      constants.DefaultPremiumStartupFee,
-		UltraStartupFee:        0.75,
+		UltraStartupFee:        constants.DefaultUltraStartupFee,
 		NormalWeeklyIncrement:  constants.DefaultNormalWeeklyIncrement,
 		GoldWeeklyIncrement:    constants.DefaultGoldWeeklyIncrement,
 		PremiumWeeklyIncrement: constants.DefaultPremiumWeeklyIncrement,
-		UltraWeeklyIncrement:   0.05,
+		UltraWeeklyIncrement:   constants.DefaultUltraWeeklyIncrement,
 		FreeWeeks:              constants.DefaultListingFreeWeeks,
 	}
 }

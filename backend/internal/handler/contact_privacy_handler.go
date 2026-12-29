@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/your-org/used-tools-marketplace/internal/models"
+	"github.com/your-org/used-tools-marketplace/internal/repository"
 	"github.com/your-org/used-tools-marketplace/internal/service"
 	"github.com/your-org/used-tools-marketplace/pkg/response"
 )
@@ -67,17 +68,19 @@ func (h *ContactPrivacyHandler) RequestPhone(c *fiber.Ctx) error {
 	}
 	request, err := h.svc.RequestPhone(c.Context(), body.OwnerID, requesterID, body.ProductID, c.IP())
 	if err != nil {
-		if err.Error() == "contact request rate limit reached" {
+		if errors.Is(err, repository.ErrContactRateLimited) {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"success": false, "error": err.Error()})
 		}
-		switch err.Error() {
-		case "cannot request access to your own phone number", "contact owner not found", "contact owner is unavailable",
-			"owner is not accepting phone access requests", "listing is unavailable", "requesting account is unavailable",
-			"owner accepts requests from phone-verified accounts only":
+		if errors.Is(err, repository.ErrContactSelfRequest) ||
+			errors.Is(err, repository.ErrContactOwnerNotFound) ||
+			errors.Is(err, repository.ErrContactOwnerUnavailable) ||
+			errors.Is(err, repository.ErrContactOwnerNotAccepting) ||
+			errors.Is(err, repository.ErrContactListingUnavailable) ||
+			errors.Is(err, repository.ErrContactRequesterUnavailable) ||
+			errors.Is(err, repository.ErrContactRequesterNotVerified) {
 			return response.BadRequest(c, err.Error())
-		default:
-			return response.InternalError(c, err)
 		}
+		return response.InternalError(c, err)
 	}
 	return response.Created(c, request)
 }
@@ -133,12 +136,11 @@ func (h *ContactPrivacyHandler) Resolve(c *fiber.Ctx) error {
 		return response.BadRequest(c, "invalid contact request decision")
 	}
 	if err := h.svc.Resolve(c.Context(), ownerID, requestID, body.Decision, c.IP()); err != nil {
-		switch err.Error() {
-		case "decision must be approved or rejected", "contact request not found, already resolved, or expired":
+		if errors.Is(err, repository.ErrContactDecisionInvalid) ||
+			errors.Is(err, repository.ErrContactRequestUnresolvable) {
 			return response.BadRequest(c, err.Error())
-		default:
-			return response.InternalError(c, err)
 		}
+		return response.InternalError(c, err)
 	}
 	return response.OK(c, fiber.Map{"id": requestID, "status": body.Decision})
 }
@@ -154,7 +156,7 @@ func (h *ContactPrivacyHandler) Phone(c *fiber.Ctx) error {
 	}
 	phone, err := h.svc.PhoneForRequest(c.Context(), requesterID, requestID, c.IP())
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) || err.Error() == "phone access is not approved or is no longer available" {
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, repository.ErrPhoneAccessUnavailable) {
 			return response.Forbidden(c, err.Error())
 		}
 		return response.InternalError(c, err)

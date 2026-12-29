@@ -210,10 +210,6 @@ func (h *AuthHandler) AdminLogin(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "invalid request body")
 	}
-	// Use centralized email validation
-	if !validations.ValidateEmail(req.Email) {
-		return response.BadRequest(c, "valid email is required")
-	}
 	// Use centralized password validation
 	if valid, _ := validations.ValidatePassword(req.Password); !valid {
 		return response.AppError(c, errors.ValPasswordMin())
@@ -625,10 +621,6 @@ func (h *AuthHandler) AdminForgotPassword(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return response.BadRequest(c, "invalid request body")
 	}
-	// Use centralized email validation
-	if !validations.ValidateEmail(body.Email) {
-		return response.BadRequest(c, "valid email is required")
-	}
 	_ = h.svc.AdminForgotPasswordSend(c.Context(), body.Email)
 	return response.OK(c, fiber.Map{"message": "if an account exists, an OTP has been sent"})
 }
@@ -644,9 +636,6 @@ func (h *AuthHandler) AdminResetPassword(c *fiber.Ctx) error {
 		return response.BadRequest(c, "invalid request body")
 	}
 	// Use centralized validations
-	if !validations.ValidateEmail(body.Email) {
-		return response.BadRequest(c, "valid email is required")
-	}
 	if valid, _ := validations.ValidatePassword(body.NewPassword); !valid {
 		return response.AppError(c, errors.ValPasswordMin())
 	}

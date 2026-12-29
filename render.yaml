@@ -1,0 +1,51 @@
+# Render blueprint for the HUNTIQ Go API.
+# Database: Neon PostgreSQL (set DATABASE_URL / DB_* in the Render dashboard).
+# Frontend: deployed separately (Vercel) and pointed at this service's URL.
+services:
+  - type: web
+    name: huntiq-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    plan: starter
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_PORT
+        value: "8080"
+      # Neon PostgreSQL connection (set these in the Render dashboard)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      # Redis (optional; leave unset to run without cache)
+      - key: REDIS_ADDR
+        sync: false
+      - key: REDIS_PASSWORD
+        sync: false
+      # Auth / security secrets (generate unique values)
+      - key: JWT_SECRET
+        sync: false
+      - key: OTP_ENCRYPT_KEY
+        sync: false
+      # Public origins — must be the HTTPS Vercel frontend + Render API URLs
+      - key: ALLOW_ORIGIN
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: UPLOAD_DIR
+        value: /app/uploads
+      - key: MAX_UPLOAD_MB
+        value: "20"

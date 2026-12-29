@@ -159,6 +159,9 @@ func (s *ProductService) loadFeeSettings(ctx context.Context) FeeSettings {
 	if v, ok := get("premium_startup_fee"); ok {
 		fs.PremiumStartupFee = v
 	}
+	if v, ok := get("ultra_startup_fee"); ok {
+		fs.UltraStartupFee = v
+	}
 	if v, ok := get("normal_weekly_increment"); ok {
 		fs.NormalWeeklyIncrement = v
 	}
@@ -167,6 +170,9 @@ func (s *ProductService) loadFeeSettings(ctx context.Context) FeeSettings {
 	}
 	if v, ok := get("premium_weekly_increment"); ok {
 		fs.PremiumWeeklyIncrement = v
+	}
+	if v, ok := get("ultra_weekly_increment"); ok {
+		fs.UltraWeeklyIncrement = v
 	}
 	if v, ok := getInt("listing_free_weeks"); ok {
 		fs.FreeWeeks = v
@@ -313,10 +319,7 @@ func (s *ProductService) CreateForSeller(ctx context.Context, sellerID int, req 
 	// Load all content limits from DB — admin can change these at any time
 	minImages := s.getSettingInt(ctx, constants.SettingMinImagesPerListing, constants.DefaultMinImages)
 	maxTitle := s.getSettingInt(ctx, constants.SettingMaxTitleLength, constants.DefaultMaxTitleLength)
-	maxDesc := s.getSettingInt(ctx, constants.SettingMaxDescriptionLength, 20)
-	if maxDesc > 20 {
-		maxDesc = 20
-	}
+	maxDesc := s.getSettingInt(ctx, constants.SettingMaxDescriptionLength, constants.DefaultMaxDescriptionLength)
 
 	// ── Listing type validation ──
 	listingType := req.ListingType
@@ -719,10 +722,7 @@ func (s *ProductService) UpdateForSeller(ctx context.Context, productID, sellerI
 	}
 
 	maxTitle := s.getSettingInt(ctx, constants.SettingMaxTitleLength, constants.DefaultMaxTitleLength)
-	maxDesc := s.getSettingInt(ctx, constants.SettingMaxDescriptionLength, 20)
-	if maxDesc > 20 {
-		maxDesc = 20
-	}
+	maxDesc := s.getSettingInt(ctx, constants.SettingMaxDescriptionLength, constants.DefaultMaxDescriptionLength)
 
 	if req.Title != nil {
 		if *req.Title == "" {
@@ -1106,7 +1106,8 @@ func (s *ProductService) maxImagesForTier(ctx context.Context, tier SellerTier) 
 		key = constants.SettingPremiumMaxImages
 		defaultVal = constants.DefaultPremiumMax
 	case TierUltra:
-		defaultVal = 35
+		key = constants.SettingUltraMaxImages
+		defaultVal = constants.DefaultUltraMax
 	}
 	if s.entitlementSvc != nil {
 		return s.entitlementSvc.GetIntLimitForTier(ctx, string(tier), "max_images", s.getSettingInt(ctx, key, defaultVal))

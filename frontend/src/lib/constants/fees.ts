@@ -55,11 +55,16 @@ export function getTierThresholds(settings?: any) {
 
 export type SellerTier = 'normal' | 'gold' | 'premium' | 'ultra';
 
-/** Default Fee params per tier — authoritative values loaded from DB entitlements */
+/**
+ * Fallback fee percentages per tier. Live values always come from
+ * platform_settings / membership_entitlements; these fallbacks mirror the
+ * backend constants.Default*StartupFee / Default*WeeklyIncrement values so the
+ * preview shown before the API responds never contradicts the server.
+ */
 export const DEFAULT_TIER_FEE_PARAMS: Record<SellerTier, { startupPct: number; weeklyIncrementPct: number }> = {
-  normal:  { startupPct: 2.0,  weeklyIncrementPct: 0.25 },
-  gold:    { startupPct: 1.5,  weeklyIncrementPct: 0.15 },
-  premium: { startupPct: 1.2,  weeklyIncrementPct: 0.10 },
+  normal:  { startupPct: 1.0,  weeklyIncrementPct: 0.5 },
+  gold:    { startupPct: 0.5,  weeklyIncrementPct: 0.25 },
+  premium: { startupPct: 0.25, weeklyIncrementPct: 0.1 },
   ultra:   { startupPct: 0.75, weeklyIncrementPct: 0.05 },
 };
 

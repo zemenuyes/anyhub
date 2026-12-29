@@ -2,7 +2,6 @@ package config
 
 import (
 	"encoding/base64"
-	"fmt"
 	"log"
 	"net"
 	"net/url"
@@ -132,8 +131,10 @@ func Load() *Config {
 		OTPEncryptKey:                     otpKey,
 		DevMode:                           devMode,
 		DevSkipMasterDataSeed:             devMode && getEnvBool("DEV_SKIP_MASTER_DATA_SEED", false),
-		EnableDevelopmentPaymentSimulator: getEnvBool("PAYMENT_SIMULATOR_ENABLED", false),
-		EnableDevelopmentOTPConsole:       getEnvBool("DEV_OTP_CONSOLE_ENABLED", false),
+		// Development-only consoles are gated on DevMode here so a stray
+		// environment variable can never switch them on in production.
+		EnableDevelopmentPaymentSimulator: devMode && getEnvBool("PAYMENT_SIMULATOR_ENABLED", false),
+		EnableDevelopmentOTPConsole:       devMode && getEnvBool("DEV_OTP_CONSOLE_ENABLED", false),
 		DevelopmentTestAccountIDs:         getEnvIntList("DEVELOPMENT_TEST_ACCOUNT_IDS"),
 		UploadDir:                         getEnv("UPLOAD_DIR", "./uploads"),
 		MaxUploadMB:                       getEnvInt("MAX_UPLOAD_MB", 20),
@@ -250,15 +251,38 @@ func (c *Config) IsAllowedOrigin(origin string) bool {
 	return false
 }
 
+// DSN returns a libpq keyword/value connection string.
+// If DATABASE_URL is set (e.g. from Nhost/Render/Heroku), it is used directly.
+//
+// Every value is quoted because libpq keyword parsing skips whitespace after
+// "key=" and reads the next token as the value: an unquoted empty password
+// (for example "password= dbname=huntiq") makes "dbname=huntiq" the password,
+// silently dropping dbname and connecting to the default database instead.
 func (c *Config) DSN() string {
-	// If DATABASE_URL is set (e.g. from Nhost/Render/Heroku), use it directly.
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		return url
 	}
-	return fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-		c.DBHost, c.DBPort, c.DBUser, c.DBPassword, c.DBName, c.DBSSLMode,
-	)
+	parts := []string{
+		"host=" + quoteDSNValue(c.DBHost),
+		"port=" + quoteDSNValue(c.DBPort),
+		"user=" + quoteDSNValue(c.DBUser),
+		"dbname=" + quoteDSNValue(c.DBName),
+		"sslmode=" + quoteDSNValue(c.DBSSLMode),
+	}
+	// An empty password is omitted rather than sent as an empty value so the
+	// server's configured authentication method decides.
+	if c.DBPassword != "" {
+		parts = append(parts, "password="+quoteDSNValue(c.DBPassword))
+	}
+	return strings.Join(parts, " ")
+}
+
+// quoteDSNValue wraps a value in single quotes as libpq requires for values
+// containing whitespace, quotes or backslashes.
+func quoteDSNValue(value string) string {
+	escaped := strings.ReplaceAll(value, `\`, `\\`)
+	escaped = strings.ReplaceAll(escaped, `'`, `\'`)
+	return "'" + escaped + "'"
 }
 
 func getEnv(key, fallback string) string {
@@ -294,7 +318,7 @@ func NewTestConfig() *Config {
 	return &Config{
 		DBHost:                            getEnv("DB_HOST", "localhost"),
 		DBPort:                            getEnv("DB_PORT", "5432"),
-		DBUser:                            getEnv("DB_USER", "postgres"),
+		DBUser:                            getEnv("DB_USER", ""),
 		DBPassword:                        getEnv("DB_PASSWORD", ""),
 		DBName:                            getEnv("DB_NAME", "hulubedej_db"),
 		DBSSLMode:                         getEnv("DB_SSLMODE", "disable"),

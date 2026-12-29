@@ -6,14 +6,34 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"strings"
 	"time"
 
 	"github.com/your-org/used-tools-marketplace/internal/models"
-	"github.com/your-org/used-tools-marketplace/internal/payment"
 	"github.com/your-org/used-tools-marketplace/internal/repository"
+	"github.com/your-org/used-tools-marketplace/pkg/constants"
 )
+
+const (
+	// fallbackUltraMonthlyPriceETB is applied only when the admin-seeded pricing
+	// row for ULTRA is missing. Pricing stays database-driven; this is the
+	// documented last-resort default, never a silent literal.
+	fallbackUltraMonthlyPriceETB = 7500.0
+	// fallbackListingFeeETB is applied only when the admin-seeded listing fee row is missing.
+	fallbackListingFeeETB = 50.0
+)
+
+// priceOrDefault returns the admin-seeded amount, or the documented fallback when
+// the setting row is missing — logging the fallback so it is visible in operations.
+func priceOrDefault(configured, fallback float64, settingKey string) float64 {
+	if configured > 0 {
+		return configured
+	}
+	log.Printf("[WARN] pricing setting %q missing — using fallback %.2f ETB", settingKey, fallback)
+	return fallback
+}
 
 type PaymentService struct {
 	paymentRepo                 *repository.PaymentRepo
@@ -141,54 +161,6 @@ func (s *PaymentService) generateOrderID(prefix string) string {
 	return fmt.Sprintf("ORD-%s-%d-%s", strings.ToUpper(prefix), time.Now().Unix(), strings.ToUpper(randSuffix))
 }
 
-// resolveAdapter instantiates provider adapter with fresh database credentials
-func (s *PaymentService) resolveAdapter(ctx context.Context, providerCode string, isProd bool) (payment.Provider, error) {
-	switch providerCode {
-	case "demo_mock":
-		if isProd {
-			return nil, errors.New("demo_mock adapter is strictly forbidden in production mode")
-		}
-		return payment.NewDemoMockAdapter(s.baseURL), nil
-
-	case "telebirr":
-		cfg, err := s.paymentRepo.GetProviderConfigByCode(ctx, "telebirr")
-		if err != nil || cfg == nil {
-			return nil, errors.New("telebirr provider configuration not found")
-		}
-		decryptedKey, _ := s.paymentRepo.GetDecryptedAppKey(ctx, "telebirr")
-		return payment.NewTelebirrAdapter(payment.TelebirrAdapterConfig{
-			AppID:       cfg.AppID,
-			AppKey:      decryptedKey,
-			ShortCode:   cfg.ShortCode,
-			APIEndpoint: cfg.APIEndpoint,
-			NotifyURL:   cfg.NotifyURL,
-			ReturnURL:   cfg.ReturnURL,
-			IsProd:      isProd,
-		}), nil
-
-	case "ethio_telecom":
-		cfg, err := s.paymentRepo.GetProviderConfigByCode(ctx, "ethio_telecom")
-		if err != nil || cfg == nil {
-			return nil, errors.New("ethio telecom provider configuration not found")
-		}
-		decryptedKey, _ := s.paymentRepo.GetDecryptedAppKey(ctx, "ethio_telecom")
-		return payment.NewEthioTelecomAdapter(payment.EthioTelecomAdapterConfig{
-			MerchantID:  cfg.AppID,
-			APIKey:      decryptedKey,
-			APIEndpoint: cfg.APIEndpoint,
-			NotifyURL:   cfg.NotifyURL,
-			ReturnURL:   cfg.ReturnURL,
-			IsProd:      isProd,
-		}), nil
-
-	case "cbe":
-		return payment.NewCBEAdapter(), nil
-
-	default:
-		return nil, fmt.Errorf("unsupported payment provider: %s", providerCode)
-	}
-}
-
 // InitiateUpgradePayment initiates tier upgrade payment with authoritative server pricing
 func (s *PaymentService) InitiateUpgradePayment(
 	ctx context.Context,
@@ -230,10 +202,9 @@ func (s *PaymentService) InitiateUpgradePayment(
 	curBuyerTier, _ := s.userRepo.GetBuyerTier(ctx, userID)
 	if tErr == nil {
 		eff := (&models.User{Tier: curSellerTier, BuyerTier: curBuyerTier}).EffectiveTier()
-		rank := map[string]int{"normal": 0, "gold": 1, "premium": 2, "ultra": 3}
-		if rank[targetTierClean] != rank[eff]+1 {
-			nextMap := map[string]string{"normal": "gold", "gold": "premium", "premium": "ultra"}
-			return nil, fmt.Errorf("progressive membership upgrade required: %s cannot skip directly to %s (next allowed tier: %s)", eff, targetTierClean, nextMap[eff])
+		if !constants.IsValidProgressiveTransition(eff, targetTierClean) {
+			next, _ := constants.NextProgressiveTier(eff)
+			return nil, fmt.Errorf("progressive membership upgrade required: %s cannot skip directly to %s (next allowed tier: %s)", eff, targetTierClean, next)
 		}
 	}
 
@@ -259,10 +230,7 @@ func (s *PaymentService) InitiateUpgradePayment(
 		case "premium":
 			basePrice = prices["buyer_premium_price_etb"]
 		case "ultra":
-			basePrice = prices["buyer_ultra_price_etb"]
-			if basePrice <= 0 {
-				basePrice = 7500.0
-			}
+			basePrice = priceOrDefault(prices["buyer_ultra_price_etb"], fallbackUltraMonthlyPriceETB, "buyer_ultra_price_etb")
 		}
 		amount = math.Round(basePrice*(float64(durationDays)/30.0)*100.0) / 100.0
 		orderTitle = fmt.Sprintf("Buyer %s Upgrade (%d Days)", strings.ToUpper(targetTierClean), durationDays)
@@ -273,10 +241,7 @@ func (s *PaymentService) InitiateUpgradePayment(
 		case "premium":
 			basePrice = prices["seller_premium_price_etb"]
 		case "ultra":
-			basePrice = prices["seller_ultra_price_etb"]
-			if basePrice <= 0 {
-				basePrice = 7500.0
-			}
+			basePrice = priceOrDefault(prices["seller_ultra_price_etb"], fallbackUltraMonthlyPriceETB, "seller_ultra_price_etb")
 		}
 		amount = math.Round(basePrice*(float64(durationDays)/30.0)*100.0) / 100.0
 		orderTitle = fmt.Sprintf("Seller %s Upgrade (%d Days)", strings.ToUpper(targetTierClean), durationDays)
@@ -385,10 +350,7 @@ func (s *PaymentService) InitiateListingFeePayment(
 		return nil, fmt.Errorf("failed to load pricing: %w", err)
 	}
 
-	amount := prices["listing_fee_etb"]
-	if amount <= 0 {
-		amount = 50.0
-	}
+	amount := priceOrDefault(prices["listing_fee_etb"], fallbackListingFeeETB, "listing_fee_etb")
 
 	orderID := s.generateOrderID(fmt.Sprintf("LST-%d", productID))
 	envMode := models.PaymentEnvDemo
@@ -464,10 +426,7 @@ func (s *PaymentService) InitiateReuploadFeePayment(
 		return nil, fmt.Errorf("failed to load pricing: %w", err)
 	}
 
-	amount := prices["listing_fee_etb"]
-	if amount <= 0 {
-		amount = 50.0
-	}
+	amount := priceOrDefault(prices["listing_fee_etb"], fallbackListingFeeETB, "listing_fee_etb")
 
 	orderID := s.generateOrderID("REUP")
 	envMode := models.PaymentEnvDemo

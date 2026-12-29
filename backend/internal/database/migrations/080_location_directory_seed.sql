@@ -18,8 +18,21 @@ ALTER TABLE location_hierarchy ADD COLUMN IF NOT EXISTS coordinate_type characte
 -- conflict with the authoritative seed's slug uniqueness constraint.
 -- FK references in products and merchant_branches are NULLed first.
 -- ============================================================================
-UPDATE products         SET location_hierarchy_id = NULL WHERE location_hierarchy_id <= 10000;
-UPDATE merchant_branches SET location_hierarchy_id = NULL WHERE location_hierarchy_id <= 10000;
+UPDATE products SET location_hierarchy_id = NULL WHERE location_hierarchy_id <= 10000;
+-- merchant_branches is not created by any shipped migration; guard the FK
+-- cleanup so a fresh database can apply this seed.
+DO $$
+BEGIN
+    IF to_regclass('public.merchant_branches') IS NOT NULL
+       AND EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'public'
+             AND table_name = 'merchant_branches'
+             AND column_name = 'location_hierarchy_id'
+       ) THEN
+        EXECUTE 'UPDATE merchant_branches SET location_hierarchy_id = NULL WHERE location_hierarchy_id <= 10000';
+    END IF;
+END $$;
 DELETE FROM location_hierarchy WHERE id <= 10000;
 
 -- ============================================================================

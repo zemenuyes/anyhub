@@ -71,14 +71,18 @@ export function ImageUploader({ urls, onChange, maxImages = 20 }: Props) {
     user?.role === 'admin' ||
     user?.tier === 'gold' ||
     user?.tier === 'premium' ||
+    user?.tier === 'ultra' ||
     user?.buyerTier === 'gold' ||
-    user?.buyerTier === 'premium';
+    user?.buyerTier === 'premium' ||
+    user?.buyerTier === 'ultra';
 
   const { settings } = usePaymentSettings();
   const tierDict = (t as any).tier ?? {};
   const u = (t as any).ui ?? {};
   const tierMaxImages =
-    user?.role === 'admin' || user?.tier === 'premium' || user?.buyerTier === 'premium'
+    user?.tier === 'ultra' || user?.buyerTier === 'ultra'
+      ? Math.max(maxImages, settings.ultra_max_images)
+      : user?.tier === 'premium' || user?.buyerTier === 'premium'
       ? Math.max(maxImages, settings.premium_max_images)
       : user?.tier === 'gold' || user?.buyerTier === 'gold'
       ? Math.min(maxImages, settings.gold_max_images)

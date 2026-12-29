@@ -85,6 +85,7 @@ function PayContent() {
       if (res?.pricing?.listing_fee_etb) setAuthoritativeFee(res.pricing.listing_fee_etb);
       if (res?.pricing?.seller_gold_price_etb && !plansRes?.plans?.length) setGoldPrice(res.pricing.seller_gold_price_etb);
       if (res?.pricing?.seller_premium_price_etb && !plansRes?.plans?.length) setPremiumPrice(res.pricing.seller_premium_price_etb);
+      if (res?.pricing?.seller_ultra_price_etb && !plansRes?.plans?.length) setUltraPrice(res.pricing.seller_ultra_price_etb);
     });
     return () => { isMounted = false; };
   }, []);

@@ -5,8 +5,11 @@ import (
 	"unicode"
 )
 
-const MinPasswordLength = 6
 const AccountPasswordLength = 6
+
+// MinComplexPasswordLength is the minimum length for admin/staff passwords,
+// which use the complex (upper + lower + digit) policy instead of the 6-digit PIN.
+const MinComplexPasswordLength = 8
 
 // ValidateAccountPassword validates the HUNTIQ 6-digit numeric PIN security policy:
 // 1. Exactly 6 numeric digits (0-9).
@@ -113,8 +116,8 @@ func ValidatePassword(password string) (bool, string) {
 		return ValidateAccountPassword(password, "")
 	}
 
-	if len(password) < 8 {
-		return false, "account_password_must_be_6_digits"
+	if len(password) < MinComplexPasswordLength {
+		return false, "password_min"
 	}
 
 	var hasUpper, hasLower, hasDigit bool
@@ -156,7 +159,7 @@ func PasswordErrorMessage(errKey string) string {
 	case "account_password_min_distinct":
 		return "password must contain at least 3 different numbers"
 	case "password_min":
-		return "password must be at least 6 digits"
+		return "password must be at least 8 characters with uppercase, lowercase, and a number"
 	case "password_needs_upper":
 		return "password must contain at least one uppercase letter"
 	case "password_needs_lower":

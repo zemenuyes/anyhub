@@ -1233,6 +1233,8 @@
     "intelligent_classification": "Smart classification",
     "intent_browse_all": "Browse everything",
     "intent_buy_rent": "Buy / Rent",
+    "intent_buy": "Buy",
+    "intent_rent": "Rent",
     "intent_heading": "What are you looking for?",
     "intent_property": "Property",
     "intent_sell": "Sell / Landlord",

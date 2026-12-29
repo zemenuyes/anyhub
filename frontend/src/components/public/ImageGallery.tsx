@@ -57,12 +57,19 @@ export function ImageGallery({ images, sellerTier = 'normal', listingType, subca
   // Normal seller images are always visible; gold/premium seller images require matching buyer tier
   const canView = sellerRank === 0 || buyerRank >= sellerRank;
 
-  const TierIcon = sellerTier === 'premium' ? Crown : Star;
-  const tierLabel = sellerTier === 'premium' ? (t.tier?.premium ?? 'Premium') : (t.tier?.gold ?? 'Gold');
-  const tierGradient = sellerTier === 'premium'
+  const isUltra = sellerTier === 'ultra';
+  const TierIcon = sellerTier === 'premium' || isUltra ? Crown : Star;
+  const tierLabel = isUltra
+    ? ((t.tier as any)?.ultra ?? 'Ultra')
+    : sellerTier === 'premium' ? (t.tier?.premium ?? 'Premium') : (t.tier?.gold ?? 'Gold');
+  const tierGradient = isUltra
+    ? 'from-emerald-500 via-teal-500 to-cyan-500'
+    : sellerTier === 'premium'
     ? 'from-purple-500 via-violet-500 to-indigo-500'
     : 'from-yellow-400 via-amber-400 to-orange-400';
-  const tierShadow = sellerTier === 'premium' ? 'shadow-purple-500/30' : 'shadow-yellow-500/30';
+  const tierShadow = isUltra
+    ? 'shadow-emerald-500/30'
+    : sellerTier === 'premium' ? 'shadow-purple-500/30' : 'shadow-yellow-500/30';
 
   return (
     <div className="flex flex-col gap-3">
@@ -96,7 +103,9 @@ export function ImageGallery({ images, sellerTier = 'normal', listingType, subca
               </div>
               <div className="text-center px-4">
                 <p className="font-black text-white text-sm">
-                  {sellerTier === 'premium' ? (u.tier_locked_premium ?? `${tierLabel}`) : (u.tier_locked_gold ?? `${tierLabel}`)}
+                  {isUltra
+                    ? (u.tier_locked_ultra ?? `${tierLabel}`)
+                    : sellerTier === 'premium' ? (u.tier_locked_premium ?? `${tierLabel}`) : (u.tier_locked_gold ?? `${tierLabel}`)}
                 </p>
                 <p className="text-white/70 text-xs mt-1">
                   {fmtTpl(u.tier_locked_image_overlay_tpl ?? 'Upgrade to {tier} to unlock these images', { tier: tierLabel })}

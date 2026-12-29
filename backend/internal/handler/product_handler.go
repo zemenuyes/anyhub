@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/your-org/used-tools-marketplace/internal/cache"
 	"github.com/your-org/used-tools-marketplace/internal/service"
+	"github.com/your-org/used-tools-marketplace/pkg/constants"
 	"github.com/your-org/used-tools-marketplace/pkg/dto"
 	apperrors "github.com/your-org/used-tools-marketplace/pkg/errors"
 	"github.com/your-org/used-tools-marketplace/pkg/response"
@@ -58,11 +59,6 @@ func (h *ProductHandler) WithContactPrivacy(svc *service.ContactPrivacyService) 
 	return h
 }
 
-// DroppedSearchEvents returns the number of search events dropped due to queue saturation.
-func (h *ProductHandler) DroppedSearchEvents() uint64 {
-	return atomic.LoadUint64(&h.droppedCount)
-}
-
 // WithCategoryHierarchy attaches the category hierarchy service for real taxonomy lookups.
 func (h *ProductHandler) WithCategoryHierarchy(s *service.CategoryHierarchyService) *ProductHandler {
 	h.categoryHierarchySvc = s
@@ -94,23 +90,17 @@ func (h *ProductHandler) WithSearchLogger(logger SearchLogger) *ProductHandler {
 	return h
 }
 
-// isTierAuthorized verifies if the requester's buyer tier satisfies the product's required buyer tier.
+// isTierAuthorized verifies if the requester's buyer tier satisfies the product's
+// required buyer tier. The NORMAL < GOLD < PREMIUM < ULTRA ordering comes from
+// pkg/constants.TierRank — the hierarchy is never re-implemented here.
 func isTierAuthorized(userTier, requiredTier string, isAdmin bool) bool {
 	if isAdmin {
 		return true
 	}
-	if requiredTier == "" || requiredTier == "normal" {
-		return true
+	if userTier == "" || userTier == "guest" {
+		userTier = constants.TierNormal
 	}
-	tierRank := map[string]int{
-		"guest":   0,
-		"":        0,
-		"normal":  1,
-		"gold":    2,
-		"premium": 3,
-		"ultra":   4,
-	}
-	return tierRank[userTier] >= tierRank[requiredTier]
+	return constants.MeetsRequiredTier(userTier, requiredTier)
 }
 
 // GET /api/products
@@ -327,8 +317,12 @@ func (h *ProductHandler) List(c *fiber.Ctx) error {
 		select {
 		case h.searchChan <- ev:
 		default:
-			// Queue full under burst traffic; drop non-blocking to protect response latency
-			atomic.AddUint64(&h.droppedCount, 1)
+			// Queue full under burst traffic; drop non-blocking to protect response latency.
+			// Surface the event periodically so a saturated analytics queue is visible in ops.
+			dropped := atomic.AddUint64(&h.droppedCount, 1)
+			if dropped%1000 == 1 {
+				log.Printf("[WARN] search analytics queue saturated — %d search events dropped", dropped)
+			}
 		}
 	}
 

@@ -20,6 +20,7 @@ import {
   Zap,
   ImageIcon,
   MapPin,
+  X,
 } from 'lucide-react';
 import { HuntiqLogo } from '@/components/ui/HuntiqLogo';
 

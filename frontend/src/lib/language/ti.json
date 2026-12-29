@@ -1233,6 +1233,8 @@
     "intelligent_classification": "ብልሒ ምደባ",
     "intent_browse_all": "ኹሉ ፈልሒ",
     "intent_buy_rent": "ግዛእ / ካርያ",
+    "intent_buy": "ግዛእ",
+    "intent_rent": "ክራይ",
     "intent_heading": "እንታይ ትደሊ?",
     "intent_property": "ንብረት",
     "intent_sell": "ሸጥ / ምክራይ",

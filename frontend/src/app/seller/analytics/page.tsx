@@ -56,8 +56,8 @@ export default function SellerAnalyticsPage() {
 
   const tier = stats?.tier ?? 'normal';
 
-  // Non-premium sellers see a locked screen
-  if (tier !== 'premium') {
+  // Sellers below Premium (including Ultra, which is above Premium) see a locked screen
+  if (tier !== 'premium' && tier !== 'ultra') {
     return (
       <div className="max-w-lg mx-auto py-12 px-4 text-center space-y-6">
         <div className="w-20 h-20 rounded-3xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mx-auto">

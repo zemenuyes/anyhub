@@ -81,6 +81,7 @@ export default function BuyerUpgradePage() {
       }
       if (pricingRes?.pricing?.buyer_gold_price_etb && !plansRes?.plans?.length) setGoldPrice(pricingRes.pricing.buyer_gold_price_etb);
       if (pricingRes?.pricing?.buyer_premium_price_etb && !plansRes?.plans?.length) setPremiumPrice(pricingRes.pricing.buyer_premium_price_etb);
+      if (pricingRes?.pricing?.buyer_ultra_price_etb && !plansRes?.plans?.length) setUltraPrice(pricingRes.pricing.buyer_ultra_price_etb);
     });
     return () => { isMounted = false; };
   }, []);

@@ -1,0 +1,17 @@
+# HUNTIQ reverse proxy — terminates TLS and routes to the containers.
+# Replace the domain with the deployment's public hostname.
+{$HUNTIQ_DOMAIN:huntiq.example.com} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle /uploads/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

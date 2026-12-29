@@ -1,3 +1,14 @@
+import {
+  ShoppingBag,
+  Wrench,
+  Home,
+  Briefcase,
+  Zap,
+  Stethoscope,
+  FileText,
+  type LucideIcon,
+} from 'lucide-react';
+
 export type ClassificationSystemCode =
   | 'SYS_PROD'
   | 'SYS_SRV'
@@ -7,14 +18,17 @@ export type ClassificationSystemCode =
   | 'SYS_MED'
   | 'SYS_OPP';
 
-export const CLASSIFICATION_SYSTEMS: Array<{
+export interface ClassificationSystem {
   code: ClassificationSystemCode;
-  icon: string;
+  /** Lucide icon component rendered alongside the system name. */
+  icon: LucideIcon;
   names: { en: string; am: string; om: string; ti: string };
-}> = [
+}
+
+export const CLASSIFICATION_SYSTEMS: ClassificationSystem[] = [
   {
     code: 'SYS_PROD',
-    icon: '🛍️',
+    icon: ShoppingBag,
     names: {
       en: 'Products & Merchandise',
       am: 'ምርቶች እና ሸቀጦች',
@@ -24,7 +38,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_SRV',
-    icon: '🛠️',
+    icon: Wrench,
     names: {
       en: 'Professional & Local Services',
       am: 'ሙያዊ እና አካባቢያዊ አገልግሎቶች',
@@ -34,7 +48,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_PRM',
-    icon: '🏠',
+    icon: Home,
     names: {
       en: 'Property & Real Estate',
       am: 'ንብረት እና ሪል እስቴት',
@@ -44,7 +58,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_EMP',
-    icon: '💼',
+    icon: Briefcase,
     names: {
       en: 'Jobs & Workforce',
       am: 'ሥራዎች እና የሥራ ዕድሎች',
@@ -54,7 +68,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_GIG',
-    icon: '⚡',
+    icon: Zap,
     names: {
       en: 'Freelance & Digital Gigs',
       am: 'ፍሪላንስ እና ዲጂታል ሥራዎች',
@@ -64,7 +78,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_MED',
-    icon: '🏥',
+    icon: Stethoscope,
     names: {
       en: 'Healthcare & Medical',
       am: 'ጤና እና ሕክምና',
@@ -74,7 +88,7 @@ export const CLASSIFICATION_SYSTEMS: Array<{
   },
   {
     code: 'SYS_OPP',
-    icon: '📑',
+    icon: FileText,
     names: {
       en: 'Tenders & Business Opportunities',
       am: 'ጨረታዎች እና የንግድ ዕድሎች',

@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"github.com/your-org/used-tools-marketplace/pkg/constants"
+)
 
 type User struct {
 	ID                         int        `json:"id"`
@@ -49,23 +53,15 @@ type User struct {
 }
 
 // EffectiveTier returns the unified account membership tier across legacy/new columns.
+// The NORMAL < GOLD < PREMIUM < ULTRA ordering is read from pkg/constants.TierRank so
+// the hierarchy is defined exactly once.
 func (u *User) EffectiveTier() string {
-	rank := func(t string) int {
-		switch t {
-		case "ultra":
-			return 3
-		case "premium":
-			return 2
-		case "gold":
-			return 1
-		default:
-			return 0
-		}
-	}
-	best := "normal"
+	best := constants.TierNormal
+	bestRank := constants.TierRank[best]
 	for _, cand := range []string{u.MembershipTier, u.Tier, u.BuyerTier} {
-		if rank(cand) > rank(best) {
+		if rank, ok := constants.TierRank[cand]; ok && rank > bestRank {
 			best = cand
+			bestRank = rank
 		}
 	}
 	return best

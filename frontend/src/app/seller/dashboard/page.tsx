@@ -372,16 +372,16 @@ export default function SellerDashboardPage() {
         setUpgradePrices({
           gold:    Number(s.gold_upgrade_price)    || 500,
           premium: Number(s.premium_upgrade_price) || 2000,
-          ultra:   7500,
+          ultra:   Number(s.ultra_upgrade_price)   || 7500,
         });
         setTierThresholds({
           gold:    Number(s.gold_threshold)    || DEFAULT_TIER_THRESHOLDS.gold,
           premium: Number(s.premium_threshold) || DEFAULT_TIER_THRESHOLDS.premium,
         });
       }
-      // Only fetch orders if seller is gold or premium (endpoint requires gold tier)
+      // Only fetch orders if the seller is gold, premium or ultra (endpoint requires gold tier)
       const tier = statsData?.tier ?? 'normal';
-      if (tier === 'gold' || tier === 'premium') {
+      if (tier === 'gold' || tier === 'premium' || tier === 'ultra') {
         api.getSellerOrders(user.token)
           .then(o => setOrders(o ?? []))
           .catch(() => setOrders([]));

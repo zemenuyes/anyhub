@@ -42,8 +42,35 @@ DB_PASSWORD="${DB_PASSWORD:-$(read_backend_env DB_PASSWORD)}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-5432}"
 DB_USER="${DB_USER:-postgres}"
-DB_NAME="${DB_NAME:-hulubedej_db}"
+DB_NAME="${DB_NAME:-huntiq}"
 export PGPASSWORD="$DB_PASSWORD"
+
+# Resolve the local postgres binary without hard-coding an install path.
+find_postgres_bin() {
+    if [ -n "${POSTGRES_BIN:-}" ] && [ -x "$POSTGRES_BIN" ]; then
+        echo "$POSTGRES_BIN"
+        return 0
+    fi
+    if command -v postgres >/dev/null 2>&1; then
+        command -v postgres
+        return 0
+    fi
+    local candidate
+    for candidate in /usr/lib/postgresql/*/bin/postgres; do
+        if [ -x "$candidate" ]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_postgres_ctl() {
+    local bin
+    bin="$(find_postgres_bin 2>/dev/null)" || return 1
+    local ctl="$(dirname "$bin")/pg_ctl"
+    [ -x "$ctl" ] && echo "$ctl"
+}
 
 # Process tracking
 PG_PID=""
@@ -187,13 +214,10 @@ start_postgres() {
     free_port "$DB_PORT"
     rm -f /tmp/.s.PGSQL.* "$pg_dir/postmaster.pid" 2>/dev/null || true
 
-    # Locate postgres binary
-    local pg_bin="/usr/lib/postgresql/18/bin/postgres"
-    if [ ! -x "$pg_bin" ]; then
-        pg_bin=$(which postgres 2>/dev/null || echo "")
-    fi
-    if [ -z "$pg_bin" ] || [ ! -x "$pg_bin" ]; then
-        echo "❌ postgres binary not found!"
+    # Locate postgres binary (any installed version)
+    local pg_bin
+    if ! pg_bin="$(find_postgres_bin)"; then
+        echo "❌ postgres binary not found! Install PostgreSQL or set POSTGRES_BIN."
         exit 1
     fi
 
@@ -322,8 +346,9 @@ cmd_stop() {
     clean_stale_stack
     local pg_dir="/tmp/huntiq_pgdata"
     [ ! -d "$pg_dir" ] && [ -d "/tmp/pgdata" ] && pg_dir="/tmp/pgdata"
-    if [ -d "$pg_dir" ] && [ -x "/usr/lib/postgresql/18/bin/pg_ctl" ]; then
-        /usr/lib/postgresql/18/bin/pg_ctl stop -D "$pg_dir" -m fast 2>/dev/null || true
+    local pg_ctl
+    if [ -d "$pg_dir" ] && pg_ctl="$(find_postgres_ctl)"; then
+        "$pg_ctl" stop -D "$pg_dir" -m fast 2>/dev/null || true
     fi
     pkill -x postgres 2>/dev/null || true
     rm -f /tmp/.s.PGSQL.* "${pg_dir}/postmaster.pid" 2>/dev/null || true

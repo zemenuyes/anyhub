@@ -129,7 +129,7 @@ function SellerProductsContent() {
               total: products.length,
               active: counts.approved ?? 0,
               tier: tierDict[user?.tier || 'normal'] ?? (user?.tier || 'Normal'),
-              maxImages: user?.tier === 'premium' ? settings.premium_max_images : user?.tier === 'gold' ? settings.gold_max_images : settings.normal_max_images,
+              maxImages: user?.tier === 'ultra' ? settings.ultra_max_images : user?.tier === 'premium' ? settings.premium_max_images : user?.tier === 'gold' ? settings.gold_max_images : settings.normal_max_images,
             })}
           </p>
         </div>

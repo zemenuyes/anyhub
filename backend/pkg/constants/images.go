@@ -6,4 +6,5 @@ const (
 	DefaultNormalMax  = 2
 	DefaultGoldMax    = 7
 	DefaultPremiumMax = 20
+	DefaultUltraMax   = 35
 )

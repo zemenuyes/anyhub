@@ -7,6 +7,7 @@ Uses ONLY Python Standard Library (no third-party dependencies).
 """
 
 import argparse
+import hmac
 import http.server
 import json
 import logging
@@ -1516,16 +1517,26 @@ class AIRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
 
+    _client_gone: bool = False
+
     def _send_stream_event(self, event: Dict[str, Any]) -> None:
+        if self._client_gone:
+            return
         payload = json.dumps(event, ensure_ascii=False).encode("utf-8") + b"\n"
-        self.wfile.write(payload)
-        self.wfile.flush()
+        try:
+            self.wfile.write(payload)
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            # The caller navigated away mid-answer; stop writing instead of
+            # letting a socket error unwind the whole request thread.
+            self._client_gone = True
+            logger.info("Client closed the socket before a streamed AI event was written")
 
     def _check_auth(self) -> bool:
         if not self.auth_token:
             return True
         token = self.headers.get("X-Internal-Token", "")
-        return token == self.auth_token
+        return hmac.compare_digest(token, self.auth_token)
 
     def do_GET(self) -> None:
         if self.path == "/health":
@@ -1551,7 +1562,14 @@ class AIRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(401, {"error": "unauthorized: missing or invalid internal auth token"})
             return
 
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            self._send_json(400, {"error": "invalid Content-Length header"})
+            return
+        if content_length < 0:
+            self._send_json(400, {"error": "invalid Content-Length header"})
+            return
         if content_length > 10 * 1024 * 1024:
             self._send_json(413, {"error": "payload exceeds 10MB limit"})
             return
@@ -1907,26 +1925,24 @@ def build_provider_configs(args: argparse.Namespace) -> List[Dict[str, Any]]:
     custom_model = args.ai_model or os.environ.get("AI_CUSTOM_MODEL", os.environ.get("AI_MODEL", ""))
     custom_key = os.environ.get("AI_CUSTOM_API_KEY", "").strip() or os.environ.get("AI_API_KEY", "").strip()
     gemini_key = os.environ.get("AI_GEMINI_API_KEY", "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
-    gemini_model = os.environ.get("AI_GEMINI_MODEL", os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"))
+    gemini_model = os.environ.get("AI_GEMINI_MODEL", os.environ.get("GEMINI_MODEL", "gemini-2.0-flash"))
     custom_prefix = os.environ.get("AI_CUSTOM_API_KEY_PREFIX", os.environ.get("AI_API_KEY_PREFIX", "Bearer "))
     if custom_prefix and not custom_prefix.endswith(" "):
         custom_prefix += " "
-    if gemini_model == "gemini-3.5-flash":
-        gemini_model = "gemini-3.8-flash"
 
     configs: List[Dict[str, Any]] = [
         provider_config(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-6-luna",
+            "gpt-4o-mini",
             "AI_OPENAI",
             token_limit_field="max_completion_tokens",
             temperature=None,
         ),
         provider_config("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", gemini_model, "AI_GEMINI"),
-        provider_config("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-flash", "AI_DEEPSEEK"),
-        provider_config("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-6-luna", "AI_OPENROUTER"),
+        provider_config("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-chat", "AI_DEEPSEEK"),
+        provider_config("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", "AI_OPENROUTER"),
         {
             "id": "custom",
             "name": os.environ.get("AI_CUSTOM_NAME", "Custom AI").strip() or "Custom AI",

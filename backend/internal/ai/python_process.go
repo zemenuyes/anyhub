@@ -21,21 +21,29 @@ import (
 )
 
 type PythonSupervisor struct {
-	cmd           *exec.Cmd
-	port          int
-	authToken     string
-	baseURL       string
-	httpClient    *http.Client
+	cmd       *exec.Cmd
+	port      int
+	authToken string
+	baseURL   string
+	httpClient  *http.Client
+	// streamClient carries no overall timeout: a streamed chat answer legitimately
+	// outlives the fixed request budget and is bounded by the caller's context.
+	streamClient  *http.Client
 	mu            sync.RWMutex
 	stopped       bool
 	aiProviderEnv map[string]string
 }
+
+// startupTimeout bounds how long Go waits for the Python engine to publish the
+// loopback port it bound.
+const startupTimeout = 10 * time.Second
 
 func NewPythonSupervisor(providerEnv map[string]string) *PythonSupervisor {
 	return &PythonSupervisor{
 		httpClient: &http.Client{
 			Timeout: 25 * time.Second,
 		},
+		streamClient:  &http.Client{},
 		aiProviderEnv: providerEnv,
 	}
 }
@@ -123,11 +131,11 @@ func (p *PythonSupervisor) Start() error {
 		p.baseURL = fmt.Sprintf("http://127.0.0.1:%d", port)
 		log.Printf("[HUNTIQ AI] Python AI process successfully initialized on %s (PID: %d)", p.baseURL, cmd.Process.Pid)
 	case err := <-errChan:
-		_ = cmd.Process.Kill()
+		p.abortStartLocked(cmd)
 		return fmt.Errorf("python ai startup failed: %w", err)
-	case <-time.After(10 * time.Second):
-		_ = cmd.Process.Kill()
-		return fmt.Errorf("timeout waiting for python ai startup (10s)")
+	case <-time.After(startupTimeout):
+		p.abortStartLocked(cmd)
+		return fmt.Errorf("timeout waiting for python ai startup (%s)", startupTimeout)
 	}
 
 	// Verify health check
@@ -138,6 +146,19 @@ func (p *PythonSupervisor) Start() error {
 	}
 
 	return nil
+}
+
+// abortStartLocked tears down a process that never published its port and
+// clears the supervisor state so a later Start can retry. Callers hold p.mu.
+func (p *PythonSupervisor) abortStartLocked(cmd *exec.Cmd) {
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+	}
+	p.cmd = nil
+	p.port = 0
+	p.baseURL = ""
+	p.stopped = false
 }
 
 func pythonChildEnvironment() []string {
@@ -276,7 +297,7 @@ func (p *PythonSupervisor) ChatStream(ctx context.Context, req PythonChatRequest
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-Internal-Token", token)
 
-	resp, err := p.httpClient.Do(httpReq)
+	resp, err := p.streamClient.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("error contacting python ai engine: %w", err)
 	}
@@ -301,6 +322,7 @@ func (p *PythonSupervisor) ChatStream(ctx context.Context, req PythonChatRequest
 		var event struct {
 			Type     string        `json:"type"`
 			Token    string        `json:"token"`
+			Error    string        `json:"error"`
 			Response *ChatResponse `json:"response"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
@@ -311,6 +333,8 @@ func (p *PythonSupervisor) ChatStream(ctx context.Context, req PythonChatRequest
 			if onToken != nil && event.Token != "" {
 				onToken(event.Token)
 			}
+		case "error":
+			return nil, fmt.Errorf("python ai engine stream error: %s", event.Error)
 		case "done":
 			result = event.Response
 		}
@@ -396,21 +420,26 @@ func (p *PythonSupervisor) Translate(ctx context.Context, req TranslateRequest) 
 
 func (p *PythonSupervisor) Stop() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-
 	if p.stopped || p.cmd == nil || p.cmd.Process == nil {
+		p.mu.Unlock()
 		return
 	}
+	cmd := p.cmd
+	baseURL := p.baseURL
+	token := p.authToken
 	p.stopped = true
+	// Release the lock before the graceful-shutdown round trip so in-flight
+	// requests are not blocked behind a process that is going away anyway.
+	p.mu.Unlock()
 
 	log.Println("[HUNTIQ AI] Stopping Python AI process gracefully...")
 
 	// Attempt graceful shutdown endpoint
-	if p.baseURL != "" {
+	if baseURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/shutdown", nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/shutdown", nil)
 		if err == nil {
-			req.Header.Set("X-Internal-Token", p.authToken)
+			req.Header.Set("X-Internal-Token", token)
 			_, _ = p.httpClient.Do(req)
 		}
 		cancel()
@@ -418,7 +447,7 @@ func (p *PythonSupervisor) Stop() {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- p.cmd.Wait()
+		done <- cmd.Wait()
 	}()
 
 	select {
@@ -426,8 +455,17 @@ func (p *PythonSupervisor) Stop() {
 		log.Println("[HUNTIQ AI] Python AI process stopped cleanly.")
 	case <-time.After(3 * time.Second):
 		log.Println("[HUNTIQ AI] Python process did not exit in time; killing process...")
-		_ = p.cmd.Process.Kill()
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
 	}
+
+	// Clear the handle so a subsequent Start can bring the engine back up.
+	p.mu.Lock()
+	p.cmd = nil
+	p.port = 0
+	p.baseURL = ""
+	p.stopped = false
+	p.mu.Unlock()
 }
 
 func findPythonBinary() (string, error) {

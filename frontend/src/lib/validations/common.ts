@@ -1,11 +1,4 @@
-/**
- * Ethiopian phone number validation.
- *
- * Supported formats (all normalize to +2519XXXXXXXX):
- *   Ethio Telecom (Telebirr):  09XXXXXXXX  or  +2519XXXXXXXX (or 9XXXXXXXX)
- *   Safaricom (07) is intentionally NOT supported and rejected.
- */
-import { ETHIO_PHONE_PATTERN, EMAIL_PATTERN } from '@/lib/constants/validation';
+import { EMAIL_PATTERN, ETHIOPIAN_CARRIERS } from '@/lib/constants/validation';
 
 export type EthioNetwork = 'telebirr' | 'safaricom' | 'unknown';
 
@@ -18,6 +11,7 @@ export interface PhoneValidation {
 
 /**
  * Detects obvious bogus, dummy, sequential, or repeated fake phone numbers.
+ * Mirrors backend pkg/validations/phone.go IsBogusEthiopianPhone.
  * Examples blocked:
  *  - 912345678, 0912345678 (sequential ascending)
  *  - 987654321, 0987654321 (sequential descending)
@@ -29,12 +23,12 @@ export function isBogusPhone(subDigits: string): boolean {
     return true;
   }
 
-  // Seeded test admin / demo adapter exemption
+  // Seeded test admin / demo adapter exemption (mirrors backend seededDemoSubscribers)
   if (subDigits === '911000000' || subDigits === '911223344') {
     return false;
   }
 
-  // 1. Suffix digits (after '9') are all identical (e.g. 911111111, 900000000, 999999999)
+  // 1. Suffix digits (after the carrier prefix digit) are all identical (e.g. 911111111, 900000000)
   const suffix = subDigits.slice(1);
   if (new Set(suffix).size === 1) {
     return true;
@@ -46,7 +40,7 @@ export function isBogusPhone(subDigits: string): boolean {
     return true;
   }
 
-  // 3. Digit frequency: any single digit appearing 6+ times, or two digits each appearing 4+ times (e.g. 911112222)
+  // 3. Digit frequency: any single digit appearing 6+ times, or two digits each appearing 4+ times
   const counts: Record<string, number> = {};
   for (const ch of subDigits) {
     counts[ch] = (counts[ch] || 0) + 1;
@@ -70,7 +64,7 @@ export function isBogusPhone(subDigits: string): boolean {
     }
   }
 
-  // 5. Consecutive ascending or descending sequence of length >= 6 (e.g. 912345678 or 987654321)
+  // 5. Consecutive ascending or descending sequence of length >= 6
   let ascCount = 1;
   let descCount = 1;
   for (let i = 0; i < subDigits.length - 1; i++) {
@@ -98,6 +92,17 @@ export function isBogusPhone(subDigits: string): boolean {
   return false;
 }
 
+/** Finds the carrier row that owns a 9-digit subscriber number. */
+function carrierFor(subDigits: string) {
+  return ETHIOPIAN_CARRIERS.find(carrier => subDigits.startsWith(carrier.prefix));
+}
+
+function networkOf(code: string | undefined): EthioNetwork {
+  if (code === 'ethio_telecom') return 'telebirr';
+  if (code === 'safaricom') return 'safaricom';
+  return 'unknown';
+}
+
 export function validateEthioPhone(raw: string): PhoneValidation {
   if (!raw || typeof raw !== 'string') {
     return {
@@ -120,7 +125,7 @@ export function validateEthioPhone(raw: string): PhoneValidation {
     };
   }
 
-  // Extract subscriber digits (must be 9 digits starting with 9)
+  // Extract the 9-digit subscriber number
   let subDigits = cleaned;
   if (subDigits.startsWith('+251')) {
     subDigits = subDigits.slice(4);
@@ -132,18 +137,7 @@ export function validateEthioPhone(raw: string): PhoneValidation {
     subDigits = subDigits.slice(1);
   }
 
-  // Check if Safaricom (07... or +2517... or 7...)
-  if (subDigits.startsWith('7')) {
-    return {
-      valid: false,
-      normalized: '',
-      network: 'unknown',
-      error: 'Safaricom (07...) is not supported. Please use an Ethio Telecom number (09... or +2519...).',
-    };
-  }
-
-  // Must be exactly 9 digits starting with 9
-  if (!/^9\d{8}$/.test(subDigits)) {
+  if (!/^\d{9}$/.test(subDigits)) {
     return {
       valid: false,
       normalized: '',
@@ -152,18 +146,36 @@ export function validateEthioPhone(raw: string): PhoneValidation {
     };
   }
 
-  // Bogus or sequential fake number check
-  if (isBogusPhone(subDigits)) {
+  // Carrier policy is table-driven: an unknown prefix is invalid, a known but
+  // disabled carrier reports "<carrier>_not_supported" (e.g. safaricom_not_supported).
+  const carrier = carrierFor(subDigits);
+  if (!carrier) {
     return {
       valid: false,
       normalized: '',
       network: 'unknown',
+      error: 'Enter a valid Ethiopian phone number (e.g. 0911223344 or +251911223344)',
+    };
+  }
+  if (!carrier.enabled) {
+    return {
+      valid: false,
+      normalized: '',
+      network: networkOf(carrier.code),
+      error: `${carrier.name} numbers are not supported yet. Please use an Ethio Telecom number (09... or +2519...).`,
+    };
+  }
+
+  if (isBogusPhone(subDigits)) {
+    return {
+      valid: false,
+      normalized: '',
+      network: networkOf(carrier.code),
       error: 'Please enter a valid active phone number. Sequential or repeated numbers are not allowed.',
     };
   }
 
-  const normalized = '+251' + subDigits;
-  return { valid: true, normalized, network: 'telebirr' };
+  return { valid: true, normalized: '+251' + subDigits, network: networkOf(carrier.code) };
 }
 
 /** Quick boolean check — use validateEthioPhone for details */
@@ -176,9 +188,10 @@ export function isValidPhone(phone: string): boolean {
   return isValidEthioPhone(phone);
 }
 
-/** Email validation is removed platform-wide — phone OTP and National ID are authoritative. */
-export function isValidEmail(_email: string): boolean {
-  return true;
+/** Format check for an email address (optional field; phone OTP is the authoritative channel). */
+export function isValidEmail(email: string): boolean {
+  if (!email) return false;
+  return EMAIL_PATTERN.test(email.trim());
 }
 
 export function isValidPrice(price: number): boolean {

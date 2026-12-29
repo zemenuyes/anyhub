@@ -1,5 +1,6 @@
 /**
  * image.ts — Image validation. Single source for all image rules.
+ * Covers both URL-based images and device file uploads.
  * Returns i18n keys from errors.* — resolved at render via resolveFieldError().
  */
 import { isValidImageURL } from '@/lib/validations/common';
@@ -15,6 +16,12 @@ export interface ImageListResult {
   /** i18n key */
   error?: string;
 }
+
+/** MIME types accepted for device uploads — mirrors the backend upload allow-list. */
+export const ACCEPTED_IMAGE_MIME_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** File extensions accepted when a browser reports an empty MIME type. */
+export const ACCEPTED_IMAGE_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.webp'];
 
 /** Validate a single image URL is an accepted format */
 export function validateImageURL(url: string): ImageValidationResult {
@@ -34,5 +41,32 @@ export function validateImageList(
   if (filled.length > max) return { valid: false, error: 'validation_max_images' };
   const badUrl = filled.find(u => !isValidImageURL(u));
   if (badUrl) return { valid: false, error: 'validation_invalid_image_url' };
+  return { valid: true };
+}
+
+/**
+ * Validates a device-uploaded image file before it is sent to the API.
+ * Checks MIME type, extension fallback, non-empty content and the per-tier size limit.
+ */
+export function validateImageFile(file: File, maxSizeMB: number): ImageValidationResult {
+  if (!file) return { valid: false, error: 'validation_required' };
+
+  const mime = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  const hasAcceptedExtension = ACCEPTED_IMAGE_EXTENSIONS.some(ext => name.endsWith(ext));
+  const isAccepted = ACCEPTED_IMAGE_MIME_TYPES.includes(mime) || (mime === '' && hasAcceptedExtension);
+  if (!isAccepted) {
+    return { valid: false, error: 'upload_wrong_type' };
+  }
+
+  if (file.size <= 0) {
+    return { valid: false, error: 'upload_failed' };
+  }
+
+  const maxBytes = Math.max(1, maxSizeMB) * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return { valid: false, error: 'upload_file_too_large' };
+  }
+
   return { valid: true };
 }

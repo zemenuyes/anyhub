@@ -1341,6 +1341,3 @@ FROM category_attributes ca
 JOIN category_hierarchy ch ON ch.id = ca.category_id
 JOIN attribute_definitions ad ON ad.id = ca.attribute_id
 ORDER BY ca.category_id, ca.display_order;
-
-INSERT INTO schema_migrations (version) VALUES ('074') ON CONFLICT DO NOTHING;
-

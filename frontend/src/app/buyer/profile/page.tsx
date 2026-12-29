@@ -443,7 +443,7 @@ export default function BuyerProfilePage() {
       )}
 
       {/* Upgrade CTA */}
-      {tier !== 'premium' && (<Link href="/buyer/upgrade"
+      {tier !== 'premium' && tier !== 'ultra' && (<Link href="/buyer/upgrade"
         className="flex items-center justify-between bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 hover:shadow-md transition-all group">
         <div className="flex items-center gap-3">
           <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${tier === 'gold' ? 'bg-purple-100 dark:bg-purple-900/30' : 'bg-yellow-100 dark:bg-yellow-900/30'

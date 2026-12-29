@@ -84,9 +84,9 @@ func (h *AdminHandler) GetSettings(c *fiber.Ctx) error {
 	// Financial/fee settings restricted to Platform Owner and Platform Admin
 	if adminRole(c) != models.RolePlatformOwner && adminRole(c) != models.RolePlatformAdmin && adminRole(c) != models.LegacyRoleSuper {
 		for _, k := range []string{"broker_fee_rate", "referral_commission_rate",
-			"normal_startup_fee", "gold_startup_fee",
-			"premium_startup_fee", "normal_weekly_increment", "gold_weekly_increment",
-			"premium_weekly_increment", "buyer_gold_cost", "buyer_premium_cost"} {
+			"normal_startup_fee", "gold_startup_fee", "premium_startup_fee", "ultra_startup_fee",
+			"normal_weekly_increment", "gold_weekly_increment",
+			"premium_weekly_increment", "ultra_weekly_increment", "buyer_gold_cost", "buyer_premium_cost"} {
 			delete(settings, k)
 		}
 	}
@@ -104,14 +104,17 @@ var validSettingKeys = map[string]bool{
 	"normal_startup_fee":       true,
 	"gold_startup_fee":         true,
 	"premium_startup_fee":      true,
+	"ultra_startup_fee":        true,
 	"normal_weekly_increment":  true,
 	"gold_weekly_increment":    true,
 	"premium_weekly_increment": true,
+	"ultra_weekly_increment":   true,
 	"listing_free_weeks":       true,
 	// Image limits
 	"normal_max_images":      true,
 	"gold_max_images":        true,
 	"premium_max_images":     true,
+	"ultra_max_images":       true,
 	"min_images_per_listing": true,
 	// Tier thresholds & costs
 	"buyer_gold_cost":    true,
@@ -123,6 +126,7 @@ var validSettingKeys = map[string]bool{
 	"buyer_premium_upgrade_price": true,
 	"gold_upgrade_price":          true,
 	"premium_upgrade_price":       true,
+	"ultra_upgrade_price":         true,
 	// Payment merchant numbers
 	"telebirr_merchant_phone": true,
 	"telebirr_app_id":         true,
@@ -162,6 +166,7 @@ var validSettingKeys = map[string]bool{
 	"normal_max_locations":  true,
 	"gold_max_locations":    true,
 	"premium_max_locations": true,
+	"ultra_max_locations":   true,
 	// Content limits
 	"max_title_length":       true,
 	"max_description_length": true,
@@ -196,8 +201,10 @@ func (h *AdminHandler) UpdateSettings(c *fiber.Ctx) error {
 		restricted := map[string]bool{
 			"broker_fee_rate": true, "referral_commission_rate": true,
 			"normal_startup_fee": true, "gold_startup_fee": true,
-			"premium_startup_fee": true, "normal_weekly_increment": true,
+			"premium_startup_fee": true, "ultra_startup_fee": true,
+			"normal_weekly_increment": true,
 			"gold_weekly_increment": true, "premium_weekly_increment": true,
+			"ultra_weekly_increment": true,
 			"buyer_gold_cost": true, "buyer_premium_cost": true,
 			"gold_threshold": true, "premium_threshold": true,
 			"min_referral_withdrawal": true,
@@ -451,7 +458,7 @@ func (h *AdminHandler) GetPublicPaymentSettings(c *fiber.Ctx) error {
 		// Payment methods
 		"telebirr_merchant_phone", "telebirr_app_id", "hourly_rate_percentile",
 		// Tier upgrade costs & listing fee
-		"gold_upgrade_price", "premium_upgrade_price",
+		"gold_upgrade_price", "premium_upgrade_price", "ultra_upgrade_price",
 		"buyer_gold_upgrade_price", "buyer_premium_upgrade_price",
 		"seller_gold_price_etb", "seller_premium_price_etb",
 		"buyer_gold_price_etb", "buyer_premium_price_etb",
@@ -460,16 +467,16 @@ func (h *AdminHandler) GetPublicPaymentSettings(c *fiber.Ctx) error {
 		"gold_threshold", "premium_threshold",
 		// Fee rates (public info - users need to see fees before listing)
 		"referral_commission_rate", "broker_fee_rate",
-		"normal_startup_fee", "gold_startup_fee", "premium_startup_fee",
-		"normal_weekly_increment", "gold_weekly_increment", "premium_weekly_increment",
+		"normal_startup_fee", "gold_startup_fee", "premium_startup_fee", "ultra_startup_fee",
+		"normal_weekly_increment", "gold_weekly_increment", "premium_weekly_increment", "ultra_weekly_increment",
 		"listing_free_weeks",
 		// Image limits per tier
-		"normal_max_images", "gold_max_images", "premium_max_images",
+		"normal_max_images", "gold_max_images", "premium_max_images", "ultra_max_images",
 		"min_images_per_listing", "max_image_size_mb",
 		// Content limits
 		"max_title_length", "max_description_length",
 		// Location limits
-		"normal_max_locations", "gold_max_locations", "premium_max_locations",
+		"normal_max_locations", "gold_max_locations", "premium_max_locations", "ultra_max_locations",
 		// Referral system
 		"min_referral_withdrawal", "max_referral_withdrawal",
 		// Company contact

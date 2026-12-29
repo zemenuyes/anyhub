@@ -1,13 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
-import { DEFAULT_MERCHANT } from '@/lib/constants/payment';
 import { DEFAULT_TIER_FEE_PARAMS, DEFAULT_TIER_THRESHOLDS, MAX_IMAGES_PER_TIER } from '@/lib/constants/fees';
 
 export interface PaymentSettings {
   telebirr_merchant_phone: string;
   gold_upgrade_price: number;
   premium_upgrade_price: number;
+  ultra_upgrade_price: number;
   buyer_gold_upgrade_price: number;
   buyer_premium_upgrade_price: number;
   listing_fee_etb: number;
@@ -17,9 +17,12 @@ export interface PaymentSettings {
   gold_weekly_increment: number;
   premium_startup_fee: number;
   premium_weekly_increment: number;
+  ultra_startup_fee: number;
+  ultra_weekly_increment: number;
   normal_max_images: number;
   gold_max_images: number;
   premium_max_images: number;
+  ultra_max_images: number;
   gold_threshold: number;
   premium_threshold: number;
   broker_fee_rate: number;
@@ -28,9 +31,12 @@ export interface PaymentSettings {
 }
 
 const DEFAULTS: PaymentSettings = {
-  ...DEFAULT_MERCHANT,
+  // Merchant target is admin-configured at runtime; an empty string means "not configured yet"
+  // and the UI must render the pending state instead of a hardcoded phone number or provider.
+  telebirr_merchant_phone: '',
   gold_upgrade_price: 500,
   premium_upgrade_price: 2000,
+  ultra_upgrade_price: 7500,
   buyer_gold_upgrade_price: 200,
   buyer_premium_upgrade_price: 500,
   listing_fee_etb: 50,
@@ -40,13 +46,17 @@ const DEFAULTS: PaymentSettings = {
   gold_weekly_increment: DEFAULT_TIER_FEE_PARAMS.gold.weeklyIncrementPct,
   premium_startup_fee: DEFAULT_TIER_FEE_PARAMS.premium.startupPct,
   premium_weekly_increment: DEFAULT_TIER_FEE_PARAMS.premium.weeklyIncrementPct,
+  ultra_startup_fee: DEFAULT_TIER_FEE_PARAMS.ultra.startupPct,
+  ultra_weekly_increment: DEFAULT_TIER_FEE_PARAMS.ultra.weeklyIncrementPct,
   normal_max_images: MAX_IMAGES_PER_TIER.normal,
   gold_max_images: MAX_IMAGES_PER_TIER.gold,
   premium_max_images: MAX_IMAGES_PER_TIER.premium,
+  ultra_max_images: MAX_IMAGES_PER_TIER.ultra,
   gold_threshold: DEFAULT_TIER_THRESHOLDS.gold,
   premium_threshold: DEFAULT_TIER_THRESHOLDS.premium,
   broker_fee_rate: 2,
-  referral_commission_rate: 2,
+  // Mirrors backend constants.DefaultReferralCommissionRate (1.2%).
+  referral_commission_rate: 1.2,
   min_referral_withdrawal: 500,
 };
 
@@ -65,6 +75,7 @@ export function usePaymentSettings(): { settings: PaymentSettings; loading: bool
           telebirr_merchant_phone:     s.telebirr_merchant_phone || DEFAULTS.telebirr_merchant_phone,
           gold_upgrade_price:          Number(p.seller_gold_price_etb || s.seller_gold_price_etb || s.gold_upgrade_price) || DEFAULTS.gold_upgrade_price,
           premium_upgrade_price:       Number(p.seller_premium_price_etb || s.seller_premium_price_etb || s.premium_upgrade_price) || DEFAULTS.premium_upgrade_price,
+          ultra_upgrade_price:         Number(p.ultra_upgrade_price || s.ultra_upgrade_price) || DEFAULTS.ultra_upgrade_price,
           buyer_gold_upgrade_price:    Number(p.buyer_gold_price_etb || s.buyer_gold_price_etb || s.buyer_gold_upgrade_price) || DEFAULTS.buyer_gold_upgrade_price,
           buyer_premium_upgrade_price: Number(p.buyer_premium_price_etb || s.buyer_premium_price_etb || s.buyer_premium_upgrade_price) || DEFAULTS.buyer_premium_upgrade_price,
           listing_fee_etb:             Number(p.listing_fee_etb || s.listing_fee_etb) || DEFAULTS.listing_fee_etb,
@@ -74,9 +85,12 @@ export function usePaymentSettings(): { settings: PaymentSettings; loading: bool
           gold_weekly_increment:       Number(s.gold_weekly_increment) || DEFAULTS.gold_weekly_increment,
           premium_startup_fee:         Number(s.premium_startup_fee) || DEFAULTS.premium_startup_fee,
           premium_weekly_increment:    Number(s.premium_weekly_increment) || DEFAULTS.premium_weekly_increment,
+          ultra_startup_fee:           Number(s.ultra_startup_fee) || DEFAULTS.ultra_startup_fee,
+          ultra_weekly_increment:      Number(s.ultra_weekly_increment) || DEFAULTS.ultra_weekly_increment,
           normal_max_images:           Number(s.normal_max_images) || DEFAULTS.normal_max_images,
           gold_max_images:             Number(s.gold_max_images) || DEFAULTS.gold_max_images,
           premium_max_images:          Number(s.premium_max_images) || DEFAULTS.premium_max_images,
+          ultra_max_images:            Number(s.ultra_max_images) || DEFAULTS.ultra_max_images,
           gold_threshold:              Number(s.gold_threshold) || DEFAULTS.gold_threshold,
           premium_threshold:           Number(s.premium_threshold) || DEFAULTS.premium_threshold,
           broker_fee_rate:             Number(s.broker_fee_rate) || DEFAULTS.broker_fee_rate,

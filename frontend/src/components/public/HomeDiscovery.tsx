@@ -6,7 +6,7 @@ import { ArrowRight, MapPin, Search, X } from 'lucide-react';
 import { LocationSelector, type LocationValue } from '@/components/location/LocationSelector';
 import { useLocale } from '@/hooks/useLocale';
 import { api } from '@/lib/api';
-import { buildDiscoverySearchURL } from '@/lib/discovery-search.mjs';
+import { buildDiscoverySearchURL } from '@/lib/discovery-search';
 
 type CategoryOption = {
   id: number;

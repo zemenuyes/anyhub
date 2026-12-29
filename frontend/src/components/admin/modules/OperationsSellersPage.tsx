@@ -66,7 +66,7 @@ export default function AdminSellersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [personaFilter, setPersonaFilter] = useState<'all' | 'sale' | 'rent' | 'both'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [tierFilter, setTierFilter] = useState<'all' | 'normal' | 'gold' | 'premium'>('all');
+  const [tierFilter, setTierFilter] = useState<'all' | 'normal' | 'gold' | 'premium' | 'ultra'>('all');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
 
@@ -396,6 +396,7 @@ export default function AdminSellersPage() {
                 { id: 'normal', label: 'Standard' },
                 { id: 'gold', label: 'Gold' },
                 { id: 'premium', label: 'Premium' },
+                { id: 'ultra', label: 'Ultra' },
               ] as const
             ).map((t) => (
               <button
@@ -599,7 +600,7 @@ export default function AdminSellersPage() {
                           <div>
                             <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
                               {seller.name}
-                              {seller.tier === 'premium' && (
+                              {(seller.tier === 'premium' || seller.tier === 'ultra') && (
                                 <Crown size={12} className="text-amber-400" />
                               )}
                             </div>
@@ -673,14 +674,16 @@ export default function AdminSellersPage() {
                         <div className="space-y-1">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${
-                              seller.tier === 'premium'
+                              seller.tier === 'ultra'
+                                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                                : seller.tier === 'premium'
                                 ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
                                 : seller.tier === 'gold'
                                 ? 'bg-yellow-950/40 border-yellow-500/40 text-yellow-300'
                                 : 'bg-zinc-800 border-zinc-700 text-zinc-300'
                             }`}
                           >
-                            {seller.tier === 'premium' && <Sparkles size={10} />}
+                            {(seller.tier === 'premium' || seller.tier === 'ultra') && <Sparkles size={10} />}
                             {seller.tier || 'standard'}
                           </span>
                           <div className="flex items-center gap-1 text-[11px] text-amber-400 font-bold">

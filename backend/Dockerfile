@@ -1,5 +1,6 @@
 # Multi-stage Dockerfile for HUNTIQ Go Backend API
-FROM golang:1.24-alpine AS builder
+# The builder image must satisfy the `go` directive in go.mod (1.26).
+FROM golang:1.26-alpine AS builder
 
 WORKDIR /build
 
@@ -9,20 +10,24 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /build/huntiq-api ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-w -s" -o /build/huntiq-api ./cmd/api
 
 # Final minimal runtime image
 FROM alpine:3.20
 
-RUN apk add --no-cache ca-certificates tzdata python3
+RUN apk add --no-cache ca-certificates tzdata wget python3 \
+    && addgroup -S huntiq \
+    && adduser -S -G huntiq huntiq
 
 WORKDIR /app
 
 COPY --from=builder /build/huntiq-api /app/huntiq-api
 COPY --from=builder /build/internal/ai/python /app/internal/ai/python
 
-# Uploads directory
-RUN mkdir -p /app/uploads
+# Uploads directory owned by the non-root runtime user
+RUN mkdir -p /app/uploads && chown -R huntiq:huntiq /app
+
+USER huntiq
 
 EXPOSE 8080
 

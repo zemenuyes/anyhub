@@ -163,6 +163,42 @@ export function findCategoryNode<T extends { id?: number; slug?: string; childre
  * component. If you want icons on chips, store actual emoji characters (e.g. "📱")
  * in the category_hierarchy.icon column via the admin screen.
  */
+/**
+ * Orders the root categories loaded from the database.
+ *
+ * The database taxonomy is the single source of truth: every active root that
+ * the backend returns is shown. PUBLIC_CATEGORY_SLUGS is only used as a
+ * preferred display order, so a newly added root category appears in the chip
+ * bar immediately instead of being silently dropped.
+ */
+export function orderRootCategories<T extends { slug?: string }>(
+  categories: T[],
+  preferredOrder: string[]
+): T[] {
+  if (!categories || categories.length === 0) return [];
+  const bySlug = new Map<string, T>();
+  for (const category of categories) {
+    if (category.slug) bySlug.set(category.slug, category);
+  }
+  const ordered: T[] = [];
+  const seen = new Set<T>();
+  for (const slug of preferredOrder) {
+    const match = bySlug.get(slug);
+    if (match && !seen.has(match)) {
+      ordered.push(match);
+      seen.add(match);
+    }
+  }
+  // Any database root that is not in the preferred list still shows up, in DB order.
+  for (const category of categories) {
+    if (!seen.has(category)) {
+      ordered.push(category);
+      seen.add(category);
+    }
+  }
+  return ordered;
+}
+
 export function getCategoryEmoji(slug: string = '', icon?: string): string {
   if (!icon || icon.trim() === '') return '';
   const v = icon.trim();
@@ -171,4 +207,3 @@ export function getCategoryEmoji(slug: string = '', icon?: string): string {
   if (/^[A-Za-z0-9]+$/.test(v)) return ''; // it's a component name, not renderable as text
   return v;
 }
-

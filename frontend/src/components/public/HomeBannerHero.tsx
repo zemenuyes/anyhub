@@ -11,10 +11,10 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { MapPin, X, Loader2, Search, ChevronRight } from 'lucide-react';
+import { MapPin, X, Loader2, Search, ChevronRight, ShoppingBag, Home, Briefcase } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useLocale } from '@/hooks/useLocale';
-import { buildDiscoverySearchURL } from '@/lib/discovery-search.mjs';
+import { buildDiscoverySearchURL } from '@/lib/discovery-search';
 import type { LocationValue } from '@/components/location/LocationSelector';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -43,11 +43,13 @@ const ACCENT     = '#1769E0';
 const SLIDE_MS   = 5000;
 const FADE_MS    = 800;
 
+// The intent picker is the BUYER search flow ("What are you looking for?"), so each
+// listing type is labelled from the buyer's point of view.
 const INTENTS = [
-  { value: 'all',      icon: '🔍', labelKey: 'intent_browse_all' },
-  { value: 'sale',     icon: '🛍️', labelKey: 'intent_buy_rent'   },
-  { value: 'rent',     icon: '🏠', labelKey: 'intent_sell'        },
-  { value: 'announce', icon: '💼', labelKey: 'intent_service'     },
+  { value: 'all',      icon: Search,      labelKey: 'intent_browse_all' },
+  { value: 'sale',     icon: ShoppingBag, labelKey: 'intent_buy'        },
+  { value: 'rent',     icon: Home,        labelKey: 'intent_rent'       },
+  { value: 'announce', icon: Briefcase,   labelKey: 'intent_service'    },
 ] as const;
 
 // ── Full-screen search modal ───────────────────────────────────────────────────
@@ -231,14 +233,14 @@ function SearchModal({ onClose }: SearchModalProps) {
             <span className="text-sm font-bold text-emerald-300 flex-1 truncate">{locLabel || query}</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {INTENTS.map(({ value, icon, labelKey }) => (
+            {INTENTS.map(({ value, icon: Icon, labelKey }) => (
               <button key={value} type="button" onClick={() => handleIntent(value)}
                 className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl font-bold text-white active:scale-[0.97] transition-all"
                 style={{
                   background: value === 'all' ? 'rgba(255,255,255,0.1)' : value === 'sale' ? 'rgba(234,88,12,0.75)' : value === 'rent' ? 'rgba(23,105,224,0.75)' : 'rgba(16,163,106,0.75)',
                   border: '1.5px solid rgba(255,255,255,0.15)',
                 }}>
-                <span className="text-3xl leading-none">{icon}</span>
+                <Icon size={26} className="shrink-0" />
                 <span className="text-sm font-black">{(t.ui as any)[labelKey] ?? value}</span>
               </button>
             ))}

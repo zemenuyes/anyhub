@@ -254,6 +254,3 @@ $function$;
 
 COMMENT ON FUNCTION public.resolve_category_by_alias(text) IS
     'Exact-only scalar alias resolver. Ambiguous aliases return NULL; fuzzy matches use the candidate-producing intent resolver.';
-
-INSERT INTO schema_migrations (version) VALUES ('077') ON CONFLICT DO NOTHING;
-

@@ -20,6 +20,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/your-org/used-tools-marketplace/internal/repository"
+	"github.com/your-org/used-tools-marketplace/pkg/constants"
 	"github.com/your-org/used-tools-marketplace/pkg/response"
 )
 
@@ -47,17 +48,6 @@ func (h *UploadHandler) WithUserRepo(repo *repository.UserRepo) *UploadHandler {
 	h.userRepo = repo
 	return h
 }
-
-// AppBaseURL is kept for backward compatibility with routes that reference it directly.
-var AppBaseURL = ""
-
-// UploadDir resolves the upload directory from env or defaults to ./uploads.
-var UploadDir = func() string {
-	if d := os.Getenv("UPLOAD_DIR"); d != "" {
-		return filepath.Clean(d)
-	}
-	return "./uploads"
-}()
 
 // magicBytes maps the first bytes of a file to its real MIME type.
 var magicBytes = []struct {
@@ -249,22 +239,14 @@ func (h *UploadHandler) ImportImageFromURL(c *fiber.Ctx) error {
 
 	role, _ := c.Locals("role").(string)
 
-	// 2. Gold/Premium tier check (admins bypass)
+	// 2. Minimum tier check: Gold and above (GOLD, PREMIUM, ULTRA). Admins bypass.
 	if role != "admin" {
-		isPrivileged := false
-		if h.userRepo != nil {
-			user, err := h.userRepo.GetByID(c.Context(), callerID)
-			if err == nil && user != nil {
-				tier := strings.ToLower(strings.TrimSpace(user.Tier))
-				buyerTier := strings.ToLower(strings.TrimSpace(user.BuyerTier))
-				if tier == "gold" || tier == "premium" || buyerTier == "gold" || buyerTier == "premium" {
-					isPrivileged = true
-				}
-			}
+		if h.userRepo == nil {
+			return response.Forbidden(c, "Importing listing images from external URLs requires a Gold membership or higher.")
 		}
-
-		if !isPrivileged {
-			return response.Forbidden(c, "Importing listing images from external URLs is exclusively available to Gold and Premium members. Upgrade your membership to unlock this capability.")
+		user, err := h.userRepo.GetByID(c.Context(), callerID)
+		if err != nil || user == nil || !constants.MeetsRequiredTier(user.EffectiveTier(), constants.TierGold) {
+			return response.Forbidden(c, "Importing listing images from external URLs is available to Gold, Premium and ULTRA members. Upgrade your membership to unlock this capability.")
 		}
 	}
 
@@ -417,11 +399,4 @@ func (h *UploadHandler) ImportImageFromURL(c *fiber.Ctx) error {
 		"filename": filename,
 		"size":     totalSize,
 	})
-}
-
-// UploadImage is the legacy global function for backward compatibility
-// Deprecated: Use UploadHandler.UploadImage instead
-func UploadImage(c *fiber.Ctx) error {
-	handler := NewUploadHandler(AppBaseURL, UploadDir, 20)
-	return handler.UploadImage(c)
 }

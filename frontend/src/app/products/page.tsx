@@ -12,7 +12,7 @@ import { LocationSelector, type LocationValue } from '@/components/location/Loca
 import { NearMeFindButton } from '@/components/location/NearMeFindButton';
 import { Spinner } from '@/components/ui/Spinner';
 import { useLocale } from '@/hooks/useLocale';
-import { resolveCategoryTitle, findCategoryPath, getCategoryEmoji, PUBLIC_CATEGORY_SLUGS } from '@/lib/taxonomy';
+import { resolveCategoryTitle, findCategoryPath, getCategoryEmoji, orderRootCategories, PUBLIC_CATEGORY_SLUGS } from '@/lib/taxonomy';
 import { useAuth } from '@/context/AuthContext';
 import {
   ShoppingBag, ChevronDown, SlidersHorizontal, X,
@@ -21,7 +21,7 @@ import {
   Sparkles, Layers,
 } from 'lucide-react';
 import { formatLocationParts } from '@/lib/location';
-import { getDiscoveryLocationFilters, getDiscoverySearchFilters, hasDiscoveryLocation } from '@/lib/discovery-search.mjs';
+import { getDiscoveryLocationFilters, getDiscoverySearchFilters, hasDiscoveryLocation } from '@/lib/discovery-search';
 
 // ── Tier banner shown to buyers ───────────────────────────────────────────────
 function TierBanner() {
@@ -63,13 +63,12 @@ function ProductsContent() {
   // chipCategories: filtered and ordered by PUBLIC_CATEGORY_SLUGS so the
   // chip bar only shows consumer-relevant root categories, in a logical order,
   // with no duplicates and no niche B2B/regulatory roots.
-  const chipCategories = useMemo<Category[]>(() => {
-    if (categories.length === 0) return [];
-    const bySlug = new Map(categories.map(c => [c.slug, c]));
-    return PUBLIC_CATEGORY_SLUGS
-      .map(slug => bySlug.get(slug))
-      .filter((c): c is Category => c !== undefined);
-  }, [categories]);
+  // The database taxonomy is authoritative: every root the API returns is shown.
+  // PUBLIC_CATEGORY_SLUGS only decides the display order of the preferred roots.
+  const chipCategories = useMemo<Category[]>(
+    () => orderRootCategories(categories, PUBLIC_CATEGORY_SLUGS),
+    [categories],
+  );
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);

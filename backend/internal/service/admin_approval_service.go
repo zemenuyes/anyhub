@@ -12,7 +12,30 @@ import (
 	"github.com/your-org/used-tools-marketplace/internal/repository"
 )
 
-var ErrApprovalPermissionDenied = errors.New("required approval permission is not granted")
+// Sentinel errors for the admin approval workflow. Handlers match them with
+// errors.Is so rewording a message can never silently turn a 400 into a 500.
+var (
+	ErrApprovalPermissionDenied = errors.New("required approval permission is not granted")
+
+	// Validation sentinels raised by this service.
+	ErrApprovalCreateFields    = errors.New("action, target, and a 5 to 2000 character reason are required")
+	ErrApprovalIdempotencyKey  = errors.New("idempotency_key must contain 8 to 100 characters")
+	ErrApprovalEvidenceLimit   = errors.New("no more than 10 evidence references are allowed")
+	ErrApprovalEvidenceRef     = errors.New("evidence references must contain 1 to 500 characters")
+	ErrApprovalActionUnavailable = errors.New("approval action is not available")
+	ErrApprovalInvalidStatus   = errors.New("invalid approval status")
+	ErrApprovalDecisionInvalid = errors.New("decision must be approve or reject")
+	ErrApprovalDecisionReason  = errors.New("decision reason must contain 5 to 2000 characters")
+	ErrApprovalAuthorityUnavailable = errors.New("approval permission authority unavailable")
+
+	// Repository state sentinels re-exported so handlers depend on the service only.
+	ErrApprovalNotFound            = repository.ErrApprovalNotFound
+	ErrApprovalNotPending          = repository.ErrApprovalNotPending
+	ErrApprovalSelfDecision        = repository.ErrApprovalSelfDecision
+	ErrApprovalAlreadyDecided      = repository.ErrApprovalAlreadyDecided
+	ErrApprovalPolicyUnavailable   = repository.ErrApprovalPolicyUnavailable
+	ErrApprovalIdempotencyConflict = repository.ErrApprovalIdempotencyConflict
+)
 
 type AdminApprovalService struct {
 	repo            *repository.AdminApprovalRepo
@@ -31,23 +54,23 @@ func (s *AdminApprovalService) Create(ctx context.Context, requesterID int, inpu
 	input.IdempotencyKey = strings.TrimSpace(input.IdempotencyKey)
 	if input.ActionKey == "" || len(input.TargetID) == 0 || len(input.TargetID) > 160 ||
 		len(input.Reason) < 5 || len(input.Reason) > 2000 {
-		return models.AdminApprovalRequest{}, errors.New("action, target, and a 5 to 2000 character reason are required")
+		return models.AdminApprovalRequest{}, ErrApprovalCreateFields
 	}
 	if len(input.IdempotencyKey) < 8 || len(input.IdempotencyKey) > 100 {
-		return models.AdminApprovalRequest{}, errors.New("idempotency_key must contain 8 to 100 characters")
+		return models.AdminApprovalRequest{}, ErrApprovalIdempotencyKey
 	}
 	if len(input.Evidence) > 10 {
-		return models.AdminApprovalRequest{}, errors.New("no more than 10 evidence references are allowed")
+		return models.AdminApprovalRequest{}, ErrApprovalEvidenceLimit
 	}
 	for _, reference := range input.Evidence {
 		if strings.TrimSpace(reference) == "" || len(reference) > 500 {
-			return models.AdminApprovalRequest{}, errors.New("evidence references must contain 1 to 500 characters")
+			return models.AdminApprovalRequest{}, ErrApprovalEvidenceRef
 		}
 	}
 
 	policy, err := s.repo.GetPolicy(ctx, input.ActionKey)
 	if err != nil {
-		return models.AdminApprovalRequest{}, errors.New("approval action is not available")
+		return models.AdminApprovalRequest{}, ErrApprovalActionUnavailable
 	}
 	allowed, err := s.hasPermission(ctx, requesterID, policy.RequestPermission)
 	if err != nil {
@@ -65,7 +88,7 @@ func (s *AdminApprovalService) Create(ctx context.Context, requesterID int, inpu
 
 func (s *AdminApprovalService) List(ctx context.Context, adminID int, status string, limit int) ([]models.AdminApprovalRequest, error) {
 	if status != "" && status != "pending" && status != "approved" && status != "rejected" && status != "cancelled" && status != "consumed" {
-		return nil, errors.New("invalid approval status")
+		return nil, ErrApprovalInvalidStatus
 	}
 	policies, err := s.repo.ListPolicies(ctx)
 	if err != nil {
@@ -115,10 +138,10 @@ func (s *AdminApprovalService) Decide(ctx context.Context, requestID int64, appr
 	decision = strings.TrimSpace(decision)
 	reason = strings.TrimSpace(reason)
 	if decision != "approve" && decision != "reject" {
-		return models.AdminApprovalRequest{}, errors.New("decision must be approve or reject")
+		return models.AdminApprovalRequest{}, ErrApprovalDecisionInvalid
 	}
 	if len(reason) < 5 || len(reason) > 2000 {
-		return models.AdminApprovalRequest{}, errors.New("decision reason must contain 5 to 2000 characters")
+		return models.AdminApprovalRequest{}, ErrApprovalDecisionReason
 	}
 	request, err := s.repo.GetRequest(ctx, requestID)
 	if err != nil {
@@ -136,7 +159,7 @@ func (s *AdminApprovalService) Decide(ctx context.Context, requestID int64, appr
 
 func (s *AdminApprovalService) hasPermission(ctx context.Context, adminID int, permission string) (bool, error) {
 	if s.permissionCheck == nil {
-		return false, errors.New("approval permission authority unavailable")
+		return false, ErrApprovalAuthorityUnavailable
 	}
 	return s.permissionCheck(ctx, adminID, permission)
 }

@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"net"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -12,15 +11,6 @@ type GeoPolicyConfig struct {
 	DevMode          bool
 	EnabledCheck     func() bool
 	ExemptPaths      []string
-}
-
-// isPrivateIP checks if an IP belongs to private or loopback subnets.
-func isPrivateIP(ipStr string) bool {
-	ip := net.ParseIP(ipStr)
-	if ip == nil {
-		return true // Fail-open on unparseable local IP in dev/test
-	}
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified()
 }
 
 // EthiopiaGeoAccess creates a middleware that restricts foreign public requests when enabled.
@@ -71,12 +61,11 @@ func EthiopiaGeoAccess(cfg GeoPolicyConfig) fiber.Handler {
 			})
 		}
 
-		// Check local/private IP ranges (permits internal service calls and dev tunnels)
-		clientIP := c.IP()
-		if isPrivateIP(clientIP) {
-			return c.Next()
-		}
-
+		// Enforced purely from the country header injected by the trusted edge
+		// proxy / WAF — client-supplied X-Forwarded-For values are already rejected
+		// by the Fiber trusted-proxy configuration. Loopback/private callers carry
+		// no country header and are internal services (dev tunnels, workers), so
+		// they pass through by design.
 		return c.Next()
 	}
 }

@@ -40,7 +40,6 @@ func main() {
 	flag.Parse()
 
 	cfg := config.Load()
-	handlers.AppBaseURL = cfg.AppBaseURL
 
 	otpCrypto, err := security.NewOTPCrypto(cfg.OTPEncryptKey)
 	if err != nil {
@@ -412,7 +411,7 @@ func main() {
 	paymentHandler := handlers.NewPaymentHandler(paymentSvc, adminRepo).WithMembershipService(membershipSvc)
 	membershipHandler := handlers.NewMembershipHandler(entitlementSvc, entitlementRepo, membershipSvc, membershipRepo, nidpSvc, nidpRepo, userRepo, sellerRepo)
 	ultraHandler := handlers.NewUltraHandler(ultraSvc)
-	uploadHandler := handlers.NewUploadHandler(cfg.AppBaseURL, handlers.UploadDir, 20).WithUserRepo(userRepo)
+	uploadHandler := handlers.NewUploadHandler(cfg.AppBaseURL, cfg.UploadDir, cfg.MaxUploadMB).WithUserRepo(userRepo)
 	entityHandler := handlers.NewEntityHandler(entitySvc)
 
 	// ── HUNTIQ AI Supervisor ────────────────────────────────────────────────
@@ -484,7 +483,7 @@ func main() {
 		AllowCredentials: true,
 	}))
 
-	app.Static("/uploads", handlers.UploadDir)
+	app.Static("/uploads", cfg.UploadDir)
 	app.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"success": true, "message": "HUNTIQ API is running"})
 	})

@@ -6,12 +6,45 @@ import (
 	"strings"
 )
 
-var (
-	// Ethiopian phone number patterns: accepts 09..., +2519..., 2519..., 002519..., or 9...
-	// Safaricom (07...) is intentionally rejected platform-wide.
-	ethioPhonePattern = regexp.MustCompile(`^(?:\+251|00251|251|0)?(9\d{8})$`)
-	safaricomPattern  = regexp.MustCompile(`^(?:\+251|00251|251|0)?(7\d{8})$`)
-)
+// phoneCarrier describes a mobile carrier whose numbering range the platform recognises.
+// Adding or enabling a carrier is a one-line data change — the validation logic never
+// needs to be edited (open/closed).
+type phoneCarrier struct {
+	Code    string
+	Name    string
+	Prefix  string // first digit of the 9-digit subscriber number
+	Enabled bool
+}
+
+// ethiopianCarriers is the single source of truth for accepted mobile numbering ranges.
+// Safaricom (prefix 7) ships disabled until its integration is approved: flip Enabled
+// to true to accept 07XXXXXXXX numbers everywhere.
+var ethiopianCarriers = []phoneCarrier{
+	{Code: "ethio_telecom", Name: "Ethio Telecom", Prefix: "9", Enabled: true},
+	{Code: "safaricom", Name: "Safaricom Ethiopia", Prefix: "7", Enabled: false},
+}
+
+// ethioSubscriberPattern accepts the recognised Ethiopian national prefixes
+// (+251, 00251, 251, 0, or bare) followed by a 9-digit subscriber number starting
+// with one of the carrier prefixes listed in ethiopianCarriers.
+var ethioSubscriberPattern = regexp.MustCompile(`^(?:\+251|00251|251|0)?([79]\d{8})$`)
+
+// carrierFor returns the carrier that owns a 9-digit subscriber number.
+func carrierFor(subscriber string) *phoneCarrier {
+	for i := range ethiopianCarriers {
+		if strings.HasPrefix(subscriber, ethiopianCarriers[i].Prefix) {
+			return &ethiopianCarriers[i]
+		}
+	}
+	return nil
+}
+
+// seededDemoSubscribers are demo/seed phone numbers that bypass the bogus-number
+// heuristics so local seed data can log in. Keep in sync with internal/database/seed.go.
+var seededDemoSubscribers = map[string]bool{
+	"911000000": true,
+	"911223344": true,
+}
 
 // PhoneResult represents the result of phone validation
 type PhoneResult struct {
@@ -26,8 +59,7 @@ func IsBogusEthiopianPhone(sub string) bool {
 	if len(sub) != 9 {
 		return true
 	}
-	// Seeded test admin / demo adapter exemption
-	if sub == "911000000" || sub == "911223344" {
+	if seededDemoSubscribers[sub] {
 		return false
 	}
 
@@ -128,18 +160,22 @@ func ValidateEthiopianPhone(phone string) PhoneResult {
 		return PhoneResult{Valid: false, Error: "only_ethiopian_numbers_allowed"}
 	}
 
-	// Check if Safaricom (07...)
-	if safaricomPattern.MatchString(cleaned) {
-		return PhoneResult{Valid: false, Error: "safaricom_not_supported"}
-	}
-
-	// Match Ethio Telecom pattern (9XXXXXXXX)
-	matches := ethioPhonePattern.FindStringSubmatch(cleaned)
+	matches := ethioSubscriberPattern.FindStringSubmatch(cleaned)
 	if len(matches) < 2 {
 		return PhoneResult{Valid: false, Error: "phone_invalid"}
 	}
 
 	subscriber := matches[len(matches)-1]
+
+	// Carrier policy is table-driven: an unknown prefix is invalid, a known but
+	// disabled carrier reports "<carrier>_not_supported" (e.g. safaricom_not_supported).
+	carrier := carrierFor(subscriber)
+	if carrier == nil {
+		return PhoneResult{Valid: false, Error: "phone_invalid"}
+	}
+	if !carrier.Enabled {
+		return PhoneResult{Valid: false, Error: carrier.Code + "_not_supported"}
+	}
 
 	// Check bogus or test phone number
 	if IsBogusEthiopianPhone(subscriber) {

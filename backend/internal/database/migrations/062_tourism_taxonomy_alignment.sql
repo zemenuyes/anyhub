@@ -67,6 +67,3 @@ BEGIN
     END IF;
     END IF;
 END $$;
-
-INSERT INTO schema_migrations (version) VALUES ('076') ON CONFLICT DO NOTHING;
-

@@ -1233,6 +1233,8 @@
     "intelligent_classification": "ብልጥ ምደባ",
     "intent_browse_all": "ሁሉንም ያስሱ",
     "intent_buy_rent": "ይግዙ / ይከራዩ",
+    "intent_buy": "ይግዙ",
+    "intent_rent": "ይከራዩ",
     "intent_heading": "ምን ይፈልጋሉ?",
     "intent_property": "ሪል እስቴት",
     "intent_sell": "ይሽጡ / አከራዩ",

@@ -2,9 +2,11 @@ package validations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,7 +45,7 @@ func CheckOTPLimit(ctx context.Context, db *pgxpool.Pool, phone string) (*OTPLim
 	err := db.QueryRow(ctx, query, phone).Scan(&attemptCount, &blockedUntil, &lastAttempt)
 	if err != nil {
 		// No record exists - phone is clean, all attempts available
-		if err.Error() == "no rows in result set" {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return &OTPLimitStatus{
 				IsBlocked:         false,
 				RemainingAttempts: MaxOTPAttempts,

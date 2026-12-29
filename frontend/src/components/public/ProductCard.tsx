@@ -40,15 +40,18 @@ const TIER_BADGE: Record<string, { label: string; cls: string }> = {
 function TierSpecBadge({ tier, label }: { tier?: string; label?: string }) {
   if (!tier || tier === 'normal') return null;
   const isGold = tier === 'gold';
+  const isUltra = tier === 'ultra';
   return (
     <div
-      className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider flex items-center gap-0.5 shadow-sm ${isGold
+      className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider flex items-center gap-0.5 shadow-sm ${isUltra
+        ? 'bg-emerald-600 text-white'
+        : isGold
         ? 'bg-amber-500 text-white'
         : 'bg-purple-600 text-white'
         }`}
     >
       <Lock size={7} />
-      <span>{label ?? (isGold ? 'Gold' : 'Premium')}</span>
+      <span>{label ?? (isUltra ? 'Ultra' : isGold ? 'Gold' : 'Premium')}</span>
     </div>
   );
 }
@@ -98,7 +101,7 @@ function DetailDrawer({ product, onClose, onBuy }: {
           )}
           <TierSpecBadge
             tier={product.required_buyer_tier}
-            label={product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
+            label={product.required_buyer_tier === 'ultra' ? (tierDict?.ultra ?? 'Ultra') : product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
           />
 
           {total > 1 && (
@@ -306,7 +309,7 @@ export function ProductCard({ product }: Props) {
           )}
           <TierSpecBadge
             tier={product.required_buyer_tier}
-            label={product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
+            label={product.required_buyer_tier === 'ultra' ? (tierDict?.ultra ?? 'Ultra') : product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
           />
 
           {/* Price — bottom left with high contrast shadow */}

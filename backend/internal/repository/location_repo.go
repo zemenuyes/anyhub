@@ -7,6 +7,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// LocationRepo serves the flat region/zone/subcity/woreda lookups used by the
+// public location pickers. Migration 080 seeds the canonical directory in
+// location_hierarchy; migration 082 exposes it through the read-only
+// locations_flat projection, so every read below goes there instead of the
+// unpopulated legacy `locations` table.
 type LocationRepo struct{ db *pgxpool.Pool }
 
 func NewLocationRepo(db *pgxpool.Pool) *LocationRepo { return &LocationRepo{db} }
@@ -16,7 +21,7 @@ const sqlListRegions = `
 	        MAX(region_am) AS region_am,
 	        MAX(region_or) AS region_or,
 	        MAX(region_ti) AS region_ti
-	 FROM locations
+	 FROM locations_flat
 	 GROUP BY region
 	 ORDER BY region`
 
@@ -25,7 +30,7 @@ const sqlListZones = `
 	        MAX(zone_am) AS zone_am,
 	        MAX(zone_or) AS zone_or,
 	        MAX(zone_ti) AS zone_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND zone IS NOT NULL
 	 GROUP BY zone
 	 ORDER BY zone`
@@ -35,7 +40,7 @@ const sqlListSubcitiesByZone = `
 	        MAX(subcity_am) AS subcity_am,
 	        MAX(subcity_or) AS subcity_or,
 	        MAX(subcity_ti) AS subcity_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND zone = $2 AND subcity IS NOT NULL
 	 GROUP BY subcity ORDER BY subcity`
 
@@ -44,7 +49,7 @@ const sqlListSubcitiesByRegion = `
 	        MAX(subcity_am) AS subcity_am,
 	        MAX(subcity_or) AS subcity_or,
 	        MAX(subcity_ti) AS subcity_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND subcity IS NOT NULL
 	 GROUP BY subcity ORDER BY subcity`
 
@@ -53,7 +58,7 @@ const sqlListWoredasByZoneAndSubcity = `
 	        MAX(woreda_am) AS woreda_am,
 	        MAX(woreda_or) AS woreda_or,
 	        MAX(woreda_ti) AS woreda_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND zone = $2 AND subcity = $3 AND woreda IS NOT NULL
 	 GROUP BY woreda ORDER BY woreda`
 
@@ -62,7 +67,7 @@ const sqlListWoredasByZone = `
 	        MAX(woreda_am) AS woreda_am,
 	        MAX(woreda_or) AS woreda_or,
 	        MAX(woreda_ti) AS woreda_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND zone = $2 AND woreda IS NOT NULL
 	 GROUP BY woreda ORDER BY woreda`
 
@@ -71,7 +76,7 @@ const sqlListWoredasBySubcity = `
 	        MAX(woreda_am) AS woreda_am,
 	        MAX(woreda_or) AS woreda_or,
 	        MAX(woreda_ti) AS woreda_ti
-	 FROM locations
+	 FROM locations_flat
 	 WHERE region = $1 AND subcity = $2 AND woreda IS NOT NULL
 	 GROUP BY woreda ORDER BY woreda`
 
@@ -101,7 +106,7 @@ const sqlSearchLocations = `
 	      similarity(LOWER(COALESCE(woreda_or,'')), LOWER($1)),
 	      similarity(LOWER(COALESCE(woreda_ti,'')), LOWER($1))
 	    ) AS score
-	  FROM locations
+	  FROM locations_flat
 	  WHERE
 	    region        ILIKE $2 OR region_am  ILIKE $2 OR region_or  ILIKE $2 OR region_ti  ILIKE $2 OR
 	    zone          ILIKE $2 OR zone_am    ILIKE $2 OR zone_or    ILIKE $2 OR zone_ti    ILIKE $2 OR
@@ -121,10 +126,10 @@ const sqlSearchLocations = `
 	ORDER BY score DESC
 	LIMIT 15`
 
-const sqlResolveWoreda = `SELECT id FROM locations WHERE region ILIKE $1 AND zone ILIKE $2 AND subcity ILIKE $3 AND woreda ILIKE $4 LIMIT 1`
-const sqlResolveSubcity = `SELECT id FROM locations WHERE region ILIKE $1 AND zone ILIKE $2 AND subcity ILIKE $3 LIMIT 1`
-const sqlResolveZone = `SELECT id FROM locations WHERE region ILIKE $1 AND zone ILIKE $2 LIMIT 1`
-const sqlResolveRegion = `SELECT id FROM locations WHERE region ILIKE $1 LIMIT 1`
+const sqlResolveWoreda = `SELECT id FROM locations_flat WHERE region ILIKE $1 AND zone ILIKE $2 AND subcity ILIKE $3 AND woreda ILIKE $4 LIMIT 1`
+const sqlResolveSubcity = `SELECT id FROM locations_flat WHERE region ILIKE $1 AND zone ILIKE $2 AND subcity ILIKE $3 LIMIT 1`
+const sqlResolveZone = `SELECT id FROM locations_flat WHERE region ILIKE $1 AND zone ILIKE $2 LIMIT 1`
+const sqlResolveRegion = `SELECT id FROM locations_flat WHERE region ILIKE $1 LIMIT 1`
 
 // ListRegions returns distinct regions with all language variants.
 func (r *LocationRepo) ListRegions(ctx context.Context) ([]map[string]interface{}, error) {
@@ -252,7 +257,7 @@ func (r *LocationRepo) SearchLocations(ctx context.Context, q string) ([]map[str
 	return out, rows.Err()
 }
 
-// ResolveID finds the best-matching location_id for the given hierarchy.
+// ResolveID finds the best-matching location id for the given hierarchy.
 // It tries the most specific match first, falling back up the hierarchy.
 func (r *LocationRepo) ResolveID(ctx context.Context, region, zone, subcity, woreda string) (int, error) {
 	var id int

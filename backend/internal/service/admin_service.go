@@ -234,19 +234,23 @@ func (s *AdminService) UpdateSetting(ctx context.Context, key, value string, adm
 // settingNumericKeys is the set of platform_settings keys whose values must be non-negative numbers.
 var settingNumericKeys = map[string]bool{
 	"broker_fee_rate": true, "normal_startup_fee": true, "gold_startup_fee": true,
-	"premium_startup_fee": true, "normal_weekly_increment": true,
+	"premium_startup_fee": true, "ultra_startup_fee": true,
+	"normal_weekly_increment": true,
 	"gold_weekly_increment": true, "premium_weekly_increment": true,
+	"ultra_weekly_increment": true,
 	"buyer_gold_cost": true, "buyer_premium_cost": true,
 	"gold_threshold": true, "premium_threshold": true,
 	"buyer_gold_upgrade_price": true, "buyer_premium_upgrade_price": true,
-	"gold_upgrade_price": true, "premium_upgrade_price": true,
+	"gold_upgrade_price": true, "premium_upgrade_price": true, "ultra_upgrade_price": true,
 	"listing_free_weeks": true, "otp_expiry_minutes": true,
 	"normal_max_images": true, "gold_max_images": true, "premium_max_images": true,
+	"ultra_max_images": true,
 	"min_images_per_listing": true,
 	// Content limits
 	"max_title_length": true, "max_description_length": true,
 	// Location limits
 	"normal_max_locations": true, "gold_max_locations": true, "premium_max_locations": true,
+	"ultra_max_locations": true,
 	// Referral
 	"referral_commission_rate": true, "min_referral_withdrawal": true, "max_referral_withdrawal": true,
 	// Banner limits

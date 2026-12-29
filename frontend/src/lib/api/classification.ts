@@ -330,11 +330,13 @@ export const classificationApi = {
     return fetchAPI<UniversalSearchResult>(`/classification/search?${params.toString()}`);
   },
 
-  checkDuplicateConcepts: (name: string, code = '') => {
-    const params = new URLSearchParams({ name });
-    if (code) params.set('code', code);
-    return fetchAPI<ClassificationConcept[]>(`/classification/concepts/check-duplicate?${params.toString()}`).then(r => r ?? []);
-  },
+  // Backend: POST /api/admin/classification/concepts/check-duplicates (admin permission required)
+  checkDuplicateConcepts: (name: string, code: string, token: string) =>
+    fetchAPI<ClassificationConcept[]>('/admin/classification/concepts/check-duplicates', {
+      method: 'POST',
+      body: JSON.stringify({ name, code }),
+      headers: authHeaders(token),
+    }).then(r => r ?? []),
 
   // Admin classification endpoints
   adminCreateScheme: (data: Partial<ClassificationScheme>, token: string) =>
@@ -393,7 +395,7 @@ export const classificationApi = {
     }),
 
   adminAnalyzeImpact: (entityType: string, entityId: number, token: string) =>
-    fetchAPI<ImpactAnalysisResult>(`/admin/classification/impact?type=${encodeURIComponent(entityType)}&id=${entityId}`, {
+    fetchAPI<ImpactAnalysisResult>(`/admin/classification/impact-analysis?type=${encodeURIComponent(entityType)}&id=${entityId}`, {
       headers: authHeaders(token),
     }),
 
@@ -410,15 +412,21 @@ export const classificationApi = {
       headers: authHeaders(token),
     }),
 
-  adminSaveAttributeRule: (data: Partial<ClassificationAttributeRule>, token: string) =>
-    fetchAPI<any>('/admin/classification/attributes/rules', {
+  // Backend: POST /api/admin/classification/placements/:id/attributes
+  adminSaveAttributeRule: (data: Partial<ClassificationAttributeRule>, token: string) => {
+    if (!data.placement_id) {
+      return Promise.reject(new Error('placement_id is required to save an attribute rule'));
+    }
+    return fetchAPI<any>(`/admin/classification/placements/${data.placement_id}/attributes`, {
       method: 'POST',
       body: JSON.stringify(data),
       headers: authHeaders(token),
-    }),
+    });
+  },
 
+  // Backend: DELETE /api/admin/classification/attribute-rules/:id
   adminDeleteAttributeRule: (id: number, token: string) =>
-    fetchAPI<any>(`/admin/classification/attributes/rules/${id}`, {
+    fetchAPI<any>(`/admin/classification/attribute-rules/${id}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     }),
@@ -432,4 +440,3 @@ export const classificationApi = {
     }).then(r => r ?? []);
   },
 };
-

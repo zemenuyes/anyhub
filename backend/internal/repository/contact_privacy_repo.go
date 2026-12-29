@@ -10,6 +10,22 @@ import (
 	"github.com/your-org/used-tools-marketplace/internal/models"
 )
 
+// Sentinel errors for the phone-access workflow. Handlers match them with
+// errors.Is instead of comparing error text.
+var (
+	ErrContactSelfRequest          = errors.New("cannot request access to your own phone number")
+	ErrContactOwnerNotFound        = errors.New("contact owner not found")
+	ErrContactOwnerUnavailable     = errors.New("contact owner is unavailable")
+	ErrContactOwnerNotAccepting    = errors.New("owner is not accepting phone access requests")
+	ErrContactListingUnavailable   = errors.New("listing is unavailable")
+	ErrContactRequesterUnavailable = errors.New("requesting account is unavailable")
+	ErrContactRequesterNotVerified = errors.New("owner accepts requests from phone-verified accounts only")
+	ErrContactRateLimited          = errors.New("contact request rate limit reached")
+	ErrContactDecisionInvalid      = errors.New("decision must be approved or rejected")
+	ErrContactRequestUnresolvable  = errors.New("contact request not found, already resolved, or expired")
+	ErrPhoneAccessUnavailable      = errors.New("phone access is not approved or is no longer available")
+)
+
 type ContactPrivacyRepo struct{ db *pgxpool.Pool }
 
 func NewContactPrivacyRepo(db *pgxpool.Pool) *ContactPrivacyRepo {
@@ -88,7 +104,7 @@ func (r *ContactPrivacyRepo) SetPreferences(ctx context.Context, userID int, nex
 
 func (r *ContactPrivacyRepo) CreatePhoneRequest(ctx context.Context, ownerID, requesterID int, productID *int, ip string) (*models.ContactRequest, error) {
 	if ownerID == requesterID {
-		return nil, errors.New("cannot request access to your own phone number")
+		return nil, ErrContactSelfRequest
 	}
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -113,13 +129,13 @@ func (r *ContactPrivacyRepo) CreatePhoneRequest(ctx context.Context, ownerID, re
 		WHERE u.id = $1
 		FOR UPDATE OF u`, ownerID).Scan(&visibility, &verifiedOnly, &ownerActive)
 	if err != nil {
-		return nil, errors.New("contact owner not found")
+		return nil, ErrContactOwnerNotFound
 	}
 	if !ownerActive {
-		return nil, errors.New("contact owner is unavailable")
+		return nil, ErrContactOwnerUnavailable
 	}
 	if visibility != "approval" {
-		return nil, errors.New("owner is not accepting phone access requests")
+		return nil, ErrContactOwnerNotAccepting
 	}
 
 	if productID != nil {
@@ -135,7 +151,7 @@ func (r *ContactPrivacyRepo) CreatePhoneRequest(ctx context.Context, ownerID, re
 			return nil, err
 		}
 		if !listingVisible {
-			return nil, errors.New("listing is unavailable")
+			return nil, ErrContactListingUnavailable
 		}
 	}
 
@@ -144,10 +160,10 @@ func (r *ContactPrivacyRepo) CreatePhoneRequest(ctx context.Context, ownerID, re
 		SELECT COALESCE(phone_verified_at IS NOT NULL, FALSE)
 		FROM users WHERE id = $1 AND is_active = TRUE`, requesterID).Scan(&requesterVerified)
 	if err != nil {
-		return nil, errors.New("requesting account is unavailable")
+		return nil, ErrContactRequesterUnavailable
 	}
 	if verifiedOnly && !requesterVerified {
-		return nil, errors.New("owner accepts requests from phone-verified accounts only")
+		return nil, ErrContactRequesterNotVerified
 	}
 
 	// Return the existing pending request idempotently before counting new attempts.
@@ -185,7 +201,7 @@ func (r *ContactPrivacyRepo) CreatePhoneRequest(ctx context.Context, ownerID, re
 		return nil, err
 	}
 	if recentRequests >= 5 {
-		return nil, errors.New("contact request rate limit reached")
+		return nil, ErrContactRateLimited
 	}
 
 	var result models.ContactRequest
@@ -284,7 +300,7 @@ func (r *ContactPrivacyRepo) ListMine(ctx context.Context, requesterID, limit in
 
 func (r *ContactPrivacyRepo) ResolveRequest(ctx context.Context, ownerID int, requestID int64, decision, ip string) error {
 	if decision != "approved" && decision != "rejected" {
-		return errors.New("decision must be approved or rejected")
+		return ErrContactDecisionInvalid
 	}
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -298,7 +314,7 @@ func (r *ContactPrivacyRepo) ResolveRequest(ctx context.Context, ownerID int, re
 		WHERE id = $2 AND owner_id = $3 AND status = 'pending' AND expires_at > NOW()
 		RETURNING requester_id`, decision, requestID, ownerID).Scan(&requesterID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errors.New("contact request not found, already resolved, or expired")
+		return ErrContactRequestUnresolvable
 	}
 	if err != nil {
 		return err
@@ -337,7 +353,7 @@ func (r *ContactPrivacyRepo) PhoneForRequest(ctx context.Context, requesterID in
 		  AND (COALESCE(cp.phone_visibility, 'private') <> 'approval' OR requester.is_active = TRUE)`,
 		requestID, requesterID).Scan(&phone, &ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", errors.New("phone access is not approved or is no longer available")
+		return "", ErrPhoneAccessUnavailable
 	}
 	if err != nil {
 		return "", err

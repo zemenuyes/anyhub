@@ -45,7 +45,10 @@ export function ProductAttributes({
   const [isLocked, setIsLocked] = useState(specificationsLocked);
 
   const effectiveRequiredTier = requiredBuyerTier || 'normal';
-  const isTierRestricted = effectiveRequiredTier === 'gold' || effectiveRequiredTier === 'premium';
+  const isTierRestricted =
+    effectiveRequiredTier === 'gold' ||
+    effectiveRequiredTier === 'premium' ||
+    effectiveRequiredTier === 'ultra';
 
   useEffect(() => {
     let active = true;
@@ -94,13 +97,18 @@ export function ProductAttributes({
 
   // If specifications are locked by server-side tier policy
   if (isLocked || (isTierRestricted && specificationsLocked)) {
+    const isUltra = effectiveRequiredTier === 'ultra';
     const isGold = effectiveRequiredTier === 'gold';
-    const tierName = isGold ? 'Gold' : 'Premium';
-    const tierBadgeStyle = isGold
+    const tierName = isUltra ? 'Ultra' : isGold ? 'Gold' : 'Premium';
+    const tierBadgeStyle = isUltra
+      ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-emerald-500/20'
+      : isGold
       ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-white shadow-amber-500/20'
       : 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-purple-600/20';
 
-    const cardBgStyle = isGold
+    const cardBgStyle = isUltra
+      ? 'border-emerald-200/80 dark:border-emerald-900/50 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 dark:from-emerald-950/20 dark:via-zinc-900 dark:to-teal-950/10'
+      : isGold
       ? 'border-amber-200/80 dark:border-amber-900/50 bg-gradient-to-br from-amber-50/70 via-white to-yellow-50/40 dark:from-amber-950/20 dark:via-zinc-900 dark:to-yellow-950/10'
       : 'border-purple-200/80 dark:border-purple-900/50 bg-gradient-to-br from-purple-50/70 via-white to-indigo-50/40 dark:from-purple-950/20 dark:via-zinc-900 dark:to-indigo-950/10';
 
@@ -113,7 +121,9 @@ export function ProductAttributes({
             </div>
             <div>
               <p className="text-xs font-black uppercase tracking-wider text-zinc-900 dark:text-white flex items-center gap-1.5">
-                {isGold
+                {isUltra
+                  ? (t.ui as any).ultra_specs_only ?? 'Ultra Members Only'
+                  : isGold
                   ? (t.ui as any).gold_specs_only ?? 'Gold Members Only'
                   : (t.ui as any).premium_specs_only ?? 'Premium Members Only'}
               </p>
@@ -168,7 +178,9 @@ export function ProductAttributes({
             <span className="text-[11px] text-zinc-500">
               {(t.ui as any).current_label ?? 'Current:'}{' '}
               <strong className="capitalize">
-                {buyerTier === 'gold'
+                {buyerTier === 'ultra'
+                  ? ((t.tier as any)?.ultra ?? 'Ultra')
+                  : buyerTier === 'gold'
                   ? (t.tier?.gold ?? 'Gold')
                   : buyerTier === 'premium'
                     ? (t.tier?.premium ?? 'Premium')

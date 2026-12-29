@@ -5,7 +5,7 @@ import { useLocale } from '@/hooks/useLocale';
 import { api } from '@/lib/api';
 import { Search, X, ChevronRight, ChevronLeft, Tag, MapPin } from 'lucide-react';
 import { locPath } from '@/lib/location';
-import { buildDiscoverySearchURL } from '@/lib/discovery-search.mjs';
+import { buildDiscoverySearchURL } from '@/lib/discovery-search';
 
 /**
  * Minimal search bar contract:

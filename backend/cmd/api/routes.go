@@ -237,7 +237,7 @@ func registerRoutes(app *fiber.App, d *AppDeps) {
 	api.Get("/locations/subcities", d.LocationHandler.ListSubcities)
 	api.Get("/locations/woredas", d.LocationHandler.ListWoredas)
 	api.Get("/locations/search", d.LocationHandler.SearchLocations)
-	api.Post("/locations/reverse-geocode", d.LocationHandler.ReverseGeocode)
+	api.Post("/locations/reverse-geocode", publicLimiter, d.LocationHandler.ReverseGeocode)
 	api.Get("/locations/tree", d.LocationHandler.GetLocationTree)
 	api.Get("/locations/children", d.LocationHandler.ListChildren)
 	api.Get("/locations/search-hierarchy", d.LocationHandler.SearchHierarchy)
@@ -247,8 +247,8 @@ func registerRoutes(app *fiber.App, d *AppDeps) {
 	api.Get("/banners", d.BannerHandler.ListPublic)
 	api.Get("/public/payment-settings", d.AdminHandler.GetPublicPaymentSettings)
 	api.Get("/public/settings", d.AdminHandler.GetPublicSettings)
-	api.Post("/reports", d.BuyerHandler.CreateAbuseReport)
-	api.Post("/appeals", d.BuyerHandler.CreateAccountAppeal)
+	api.Post("/reports", publicLimiter, d.BuyerHandler.CreateAbuseReport)
+	api.Post("/appeals", publicLimiter, d.BuyerHandler.CreateAccountAppeal)
 	api.Post("/contact", publicLimiter, d.BuyerHandler.SubmitContactMessage)
 	api.Get("/public/promotion", d.AdminHandler.GetPublicPromotion)
 
@@ -359,10 +359,10 @@ func registerRoutes(app *fiber.App, d *AppDeps) {
 	api.Post("/admin/reset-password", authLimiter, d.AuthHandler.AdminResetPassword)
 
 	// ── WebAuthn Passkeys ───────────────────────────────────────────────────
-	api.Post("/admin/passkeys/login/begin", d.AdminAuthHandler.BeginLogin)
-	api.Post("/admin/auth/passkey/login/begin", d.AdminAuthHandler.BeginLogin)
-	api.Post("/admin/passkeys/login/finish", d.AdminAuthHandler.FinishLogin)
-	api.Post("/admin/auth/passkey/login/verify", d.AdminAuthHandler.FinishLogin)
+	api.Post("/admin/passkeys/login/begin", authLimiter, d.AdminAuthHandler.BeginLogin)
+	api.Post("/admin/auth/passkey/login/begin", authLimiter, d.AdminAuthHandler.BeginLogin)
+	api.Post("/admin/passkeys/login/finish", authLimiter, d.AdminAuthHandler.FinishLogin)
+	api.Post("/admin/auth/passkey/login/verify", authLimiter, d.AdminAuthHandler.FinishLogin)
 	api.Post("/admin/passkeys/register/begin", d.MW.RequireAuth, middleware.RequireRole("admin"), d.MW.RequireAdminPasskeySession, d.AdminAuthHandler.BeginRegistration)
 	api.Post("/admin/auth/passkey/register/begin", d.MW.RequireAuth, middleware.RequireRole("admin"), d.MW.RequireAdminPasskeySession, d.AdminAuthHandler.BeginRegistration)
 	api.Post("/admin/passkeys/register/finish", d.MW.RequireAuth, middleware.RequireRole("admin"), d.MW.RequireAdminPasskeySession, d.AdminAuthHandler.FinishRegistration)
@@ -411,7 +411,7 @@ func registerRoutes(app *fiber.App, d *AppDeps) {
 	seller.Post("/verification/documents", d.SellerHandler.UploadVerificationDocument)
 	seller.Post("/refunds", d.SellerHandler.CreateRefundRequest)
 
-	api.Post("/upload/image", d.MW.RequireAuth, uploadLimiter, handlers.UploadImage)
+	api.Post("/upload/image", d.MW.RequireAuth, uploadLimiter, d.UploadHandler.UploadImage)
 	api.Post("/upload/image-url", d.MW.RequireAuth, uploadLimiter, d.UploadHandler.ImportImageFromURL)
 	api.Put("/auth/change-password", d.MW.RequireAuth, authLimiter, d.AuthHandler.SellerChangePassword)
 	api.Post("/transactions", d.MW.RequireAuth, middleware.RequireRole("seller"), authLimiter, d.TransactionHandler.Create)

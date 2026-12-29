@@ -12,6 +12,7 @@ import { LocationSelector, type LocationValue } from '@/components/location/Loca
 import { ListingFeeSlider } from '@/components/seller/ListingFeeSlider';
 import { ImageUploader } from '@/components/seller/ImageUploader';
 import { type SellerTier, MAX_IMAGES_PER_TIER } from '@/lib/constants/fees';
+import { MAX_PRODUCT_DESCRIPTION_LENGTH } from '@/lib/constants/validation';
 import { SELECT_CLS as cls, LABEL_CLS as lbl } from '@/lib/constants/styles';
 import CategoryTreeSelector, { type CategoryNode } from '@/components/category/CategoryTreeSelector';
 import { CategoryCatalogModal, type CatalogItem } from '@/components/category/CategoryCatalogModal';
@@ -20,6 +21,7 @@ import { CLASSIFICATION_SYSTEMS, getClassificationSystemName, type Classificatio
 import {
   Check, Layers, Globe, Sparkles, Tag, ChevronRight, Search,
   AlertTriangle, BookOpen, CheckCircle2, Info, Cpu, Lock, CreditCard,
+  ShoppingBag, Home, Megaphone,
 } from 'lucide-react';
 
 interface AttributeDefinition {
@@ -223,7 +225,8 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
   const [translating, setTranslating] = useState(false);
   const [translations, setTranslations] = useState<Record<string, string> | null>(null);
 
-  const maxDescLetters = isAnnouncement ? 500 : 20;
+  // Matches the backend max_description_length setting default (5000).
+  const maxDescLetters = MAX_PRODUCT_DESCRIPTION_LENGTH;
   const descLength = Array.from(form.description).length;
   const descValid = descLength >= 1 && descLength <= maxDescLetters;
 
@@ -235,7 +238,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
   useEffect(() => {
     if (!user) return;
     api.getSellerStats(user.token).then((s: any) => {
-      if (s?.tier && ['normal', 'gold', 'premium'].includes(s.tier)) {
+      if (s?.tier && ['normal', 'gold', 'premium', 'ultra'].includes(s.tier)) {
         setSellerTier(s.tier as SellerTier);
       }
       setTierLoaded(true);
@@ -588,7 +591,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
         if (socialApplicationUrl.trim()) socialLinks.application_url = socialApplicationUrl.trim();
       }
 
-      const canIncludeExternalLinks = isAnnouncement || sellerTier === 'gold' || sellerTier === 'premium';
+      const canIncludeExternalLinks = isAnnouncement || sellerTier === 'gold' || sellerTier === 'premium' || sellerTier === 'ultra';
       const resolvedSubcat = isAnnouncement
         ? (announcementSubtype || classification?.announcement_subtype || form.subcategory || 'service_announcement')
         : (form.subcategory || manualCategoryName || classification?.primary_category?.name_en || '');
@@ -877,7 +880,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/60 dark:hover:bg-zinc-700/50'
             }`}
           >
-            <span>🛍️</span>
+            <ShoppingBag size={13} className="shrink-0" />
             <span>{(t.ui as any).mode_sale}</span>
           </button>
           <button
@@ -889,7 +892,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/60 dark:hover:bg-zinc-700/50'
             }`}
           >
-            <span>🏠</span>
+            <Home size={13} className="shrink-0" />
             <span>{(t.ui as any).mode_rent}</span>
           </button>
           <button
@@ -901,7 +904,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-white/60 dark:hover:bg-zinc-700/50'
             }`}
           >
-            <span>📢</span>
+            <Megaphone size={13} className="shrink-0" />
             <span>{(t.ui as any).listing_mode_announce}</span>
           </button>
         </div>
@@ -950,7 +953,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
                     : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:border-[#1769E0]'
                     }`}
                 >
-                  <span>{system.icon}</span>
+                  <system.icon size={13} className="shrink-0" />
                   <span>{getClassificationSystemName(system.code, locale)}</span>
                 </button>
               );
@@ -1625,7 +1628,7 @@ export function ProductForm({ product, onSuccess, onListingTypeChange, initialCo
         </div>
 
         {/* External Reference / Profile Links (Open for all Announcements, or Gold / Premium Merchants) */}
-        {(isAnnouncement || (tierLoaded && (sellerTier === 'gold' || sellerTier === 'premium'))) ? (
+        {(isAnnouncement || (tierLoaded && (sellerTier === 'gold' || sellerTier === 'premium' || sellerTier === 'ultra'))) ? (
           <div className={`border rounded-2xl p-4 space-y-3 ${
             isAnnouncement
               ? 'border-indigo-300 dark:border-indigo-700/60 bg-indigo-50/40 dark:bg-indigo-950/20'

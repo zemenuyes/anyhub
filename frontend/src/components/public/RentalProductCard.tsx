@@ -37,7 +37,7 @@ function TierSpecBadge({ tier, label }: { tier?: string; label?: string }) {
         }`}
     >
       <Lock size={7} />
-      <span>{label ?? (isGold ? 'Gold' : 'Premium')}</span>
+      <span>{label ?? (tier === 'ultra' ? 'Ultra' : isGold ? 'Gold' : 'Premium')}</span>
     </div>
   );
 }
@@ -85,7 +85,7 @@ export function RentalProductCard({ product }: Props) {
           />
           <TierSpecBadge
             tier={product.required_buyer_tier}
-            label={product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
+            label={product.required_buyer_tier === 'ultra' ? (tierDict?.ultra ?? 'Ultra') : product.required_buyer_tier === 'gold' ? (tierDict?.gold ?? 'Gold') : (tierDict?.premium ?? 'Premium')}
           />
 
           {/* Rental Price — bottom left */}

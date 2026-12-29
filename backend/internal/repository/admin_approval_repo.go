@@ -12,6 +12,17 @@ import (
 	"github.com/your-org/used-tools-marketplace/internal/models"
 )
 
+// Sentinel errors returned by the approval repository. Handlers match them with
+// errors.Is instead of comparing error text.
+var (
+	ErrApprovalPolicyUnavailable   = errors.New("approval policy is unavailable")
+	ErrApprovalIdempotencyConflict = errors.New("idempotency key was already used for a different request")
+	ErrApprovalNotFound            = errors.New("approval request not found")
+	ErrApprovalSelfDecision        = errors.New("requesters cannot decide their own approval requests")
+	ErrApprovalNotPending          = errors.New("approval request is no longer pending")
+	ErrApprovalAlreadyDecided      = errors.New("administrator has already decided this request")
+)
+
 type AdminApprovalRepo struct{ db *pgxpool.Pool }
 
 func NewAdminApprovalRepo(db *pgxpool.Pool) *AdminApprovalRepo {
@@ -90,7 +101,7 @@ func (r *AdminApprovalRepo) CreateRequest(ctx context.Context, requesterID int, 
 		policy.RequiredApprovals).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if input.IdempotencyKey == "" {
-			return models.AdminApprovalRequest{}, errors.New("approval policy is unavailable")
+			return models.AdminApprovalRequest{}, ErrApprovalPolicyUnavailable
 		}
 		var existingAction, existingTargetType, existingTargetID, existingReason string
 		err = tx.QueryRow(ctx, `
@@ -104,7 +115,7 @@ func (r *AdminApprovalRepo) CreateRequest(ctx context.Context, requesterID int, 
 		}
 		if existingAction != policy.ActionKey || existingTargetType != policy.TargetType ||
 			existingTargetID != input.TargetID || existingReason != input.Reason {
-			return models.AdminApprovalRequest{}, errors.New("idempotency key was already used for a different request")
+			return models.AdminApprovalRequest{}, ErrApprovalIdempotencyConflict
 		}
 	} else if err != nil {
 		return models.AdminApprovalRequest{}, err
@@ -180,22 +191,22 @@ func (r *AdminApprovalRepo) RecordDecision(ctx context.Context, requestID int64,
 		&requesterID, &status, &requiredApprovals,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return models.AdminApprovalRequest{}, errors.New("approval request not found")
+		return models.AdminApprovalRequest{}, ErrApprovalNotFound
 	}
 	if err != nil {
 		return models.AdminApprovalRequest{}, err
 	}
 	if requesterID == approverID {
-		return models.AdminApprovalRequest{}, errors.New("requesters cannot decide their own approval requests")
+		return models.AdminApprovalRequest{}, ErrApprovalSelfDecision
 	}
 	if status != "pending" {
-		return models.AdminApprovalRequest{}, errors.New("approval request is no longer pending")
+		return models.AdminApprovalRequest{}, ErrApprovalNotPending
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO admin_approval_decisions(request_id, approver_admin_id, decision, reason)
 		VALUES ($1, $2, $3, $4)`, requestID, approverID, decision, reason); err != nil {
 		if strings.Contains(err.Error(), "admin_approval_decisions_request_id_approver_admin_id_key") {
-			return models.AdminApprovalRequest{}, errors.New("administrator has already decided this request")
+			return models.AdminApprovalRequest{}, ErrApprovalAlreadyDecided
 		}
 		return models.AdminApprovalRequest{}, err
 	}

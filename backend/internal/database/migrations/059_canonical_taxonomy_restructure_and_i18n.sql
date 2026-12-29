@@ -20606,6 +20606,56 @@ INSERT INTO _v2_taxonomy_sync VALUES
 (2000071,2000070,'SYS_PRM','Studio & 1-Bedroom Public Condominium Units','ስቱዲዮ እና ባለ 1 መኝታ የኮንዶሚኒየም ቤቶች','Kondominiyemii Stuudiyoo fi Kutaa 1','ስቱዲዮን ናይ 1 መደቀሲን ኮንዶሚኒየም','studio-1br-public-condos',4,'/2758/2824/2825/2000070/2000071/',1,true,true,false),
 (2000072,2000070,'SYS_PRM','2-Bedroom & 3-Bedroom Public Condominium Units','ባለ 2 እና ባለ 3 መኝታ የኮንዶሚኒየም ቤቶች','Kondominiyemii Kutaa 2 fi 3','ናይ 2ን 3ን መደቀሲ ኮንዶሚኒየም','2br-3br-public-condos',4,'/2758/2824/2825/2000070/2000072/',2,true,true,false);
 
+-- Fresh-install persistence of the canonical taxonomy.
+--
+-- Everything above only UPDATEs rows that already exist, so a brand-new database
+-- silently discarded the whole canonical 7-system taxonomy held in
+-- _v2_taxonomy_sync (it was left with the 34-root fallback from migration 081).
+-- The insert below walks the data level by level (parents first, FK-safe) and
+-- uses ON CONFLICT DO NOTHING so an existing/administrator-managed taxonomy is
+-- never modified and slug/id collisions are skipped instead of aborting.
+DO $$
+DECLARE
+    lvl integer;
+    inserted_total integer := 0;
+    inserted_now integer;
+BEGIN
+    FOR lvl IN 0..8 LOOP
+        INSERT INTO category_hierarchy (
+            id, parent_id, classification_system_code,
+            name_en, name_am, name_om, name_ti,
+            slug, level, path, display_order, is_active, is_leaf, is_archived,
+            i18n
+        )
+        SELECT s.id,
+               s.parent_id,
+               s.classification_system_code,
+               s.name_en, s.name_am, s.name_om, s.name_ti,
+               s.slug, s.level, s.path, s.display_order,
+               s.is_active, s.is_leaf, s.is_archived,
+               jsonb_build_object('en', s.name_en, 'am', s.name_am, 'om', s.name_om, 'ti', s.name_ti)
+        FROM _v2_taxonomy_sync s
+        WHERE s.level = lvl
+          AND NOT EXISTS (SELECT 1 FROM category_hierarchy c WHERE c.id = s.id)
+          AND (s.parent_id IS NULL
+               OR EXISTS (SELECT 1 FROM category_hierarchy p WHERE p.id = s.parent_id))
+        ORDER BY s.id
+        ON CONFLICT DO NOTHING;
+
+        GET DIAGNOSTICS inserted_now = ROW_COUNT;
+        inserted_total := inserted_total + inserted_now;
+    END LOOP;
+
+    IF inserted_total > 0 THEN
+        PERFORM setval(
+            pg_get_serial_sequence('category_hierarchy', 'id'),
+            GREATEST((SELECT COALESCE(MAX(id), 0) FROM category_hierarchy), 1),
+            true
+        );
+        RAISE NOTICE '059: persisted % canonical taxonomy nodes on this fresh database.', inserted_total;
+    END IF;
+END $$;
+
 -- Temporarily clear slugs on modified rows to avoid unique-index swaps during consolidated rename
 UPDATE category_hierarchy c
 SET slug = '__tmp_swap_' || c.id
@@ -20800,4 +20850,3 @@ BEGIN
     END IF;
     END IF;
 END $$;
-

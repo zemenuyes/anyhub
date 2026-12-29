@@ -12,9 +12,11 @@ const (
 	SettingNormalStartupFee       = "normal_startup_fee"       // Default: 1.0%
 	SettingGoldStartupFee         = "gold_startup_fee"         // Default: 0.5%
 	SettingPremiumStartupFee      = "premium_startup_fee"      // Default: 0.25%
+	SettingUltraStartupFee        = "ultra_startup_fee"        // Default: 0.75%
 	SettingNormalWeeklyIncrement  = "normal_weekly_increment"  // Default: 0.5%
 	SettingGoldWeeklyIncrement    = "gold_weekly_increment"    // Default: 0.25%
 	SettingPremiumWeeklyIncrement = "premium_weekly_increment" // Default: 0.1%
+	SettingUltraWeeklyIncrement   = "ultra_weekly_increment"   // Default: 0.05%
 	SettingListingFreeWeeks       = "listing_free_weeks"       // Default: 1
 
 	// Tier upgrade costs
@@ -27,6 +29,7 @@ const (
 	SettingNormalMaxImages     = "normal_max_images"      // Default: 2
 	SettingGoldMaxImages       = "gold_max_images"        // Default: 7
 	SettingPremiumMaxImages    = "premium_max_images"     // Default: 20
+	SettingUltraMaxImages      = "ultra_max_images"       // Default: 35
 	SettingMinImagesPerListing = "min_images_per_listing" // Default: 2
 
 	// Content limits
@@ -37,6 +40,7 @@ const (
 	SettingNormalMaxLocations  = "normal_max_locations"  // Default: 1
 	SettingGoldMaxLocations    = "gold_max_locations"    // Default: 3
 	SettingPremiumMaxLocations = "premium_max_locations" // Default: 10
+	SettingUltraMaxLocations   = "ultra_max_locations"   // Default: 25
 
 	// Referral
 	SettingReferralCommissionRate = "referral_commission_rate" // Default: 1.2%
@@ -71,9 +75,11 @@ const (
 	DefaultNormalStartupFee         = 1.0  // 1%
 	DefaultGoldStartupFee           = 0.5  // 0.5%
 	DefaultPremiumStartupFee        = 0.25 // 0.25%
+	DefaultUltraStartupFee          = 0.75 // 0.75%
 	DefaultNormalWeeklyIncrement    = 0.5  // 0.5%
 	DefaultGoldWeeklyIncrement      = 0.25 // 0.25%
 	DefaultPremiumWeeklyIncrement   = 0.1  // 0.1%
+	DefaultUltraWeeklyIncrement     = 0.05 // 0.05%
 	DefaultGoldThreshold            = 5900.0
 	DefaultPremiumThreshold         = 15900.0
 	DefaultBuyerGoldCost            = 5900.0
@@ -85,6 +91,7 @@ const (
 	DefaultNormalMaxLocations       = 1
 	DefaultGoldMaxLocations         = 3
 	DefaultPremiumMaxLocations      = 10
+	DefaultUltraMaxLocations        = 25
 	DefaultMaxBanners               = 5
 	DefaultMaxImageSizeMB           = 20
 	DefaultCurrencyTolerancePercent = 0.1 // 0.1% (NOT 10%!)

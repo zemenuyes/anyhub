@@ -15,7 +15,7 @@ export { validateLogin, validateRegister } from './auth';
 export { PASSWORD_STRENGTH_RULES, validatePasswordStrength } from './auth';
 export { validateProduct } from './product';
 export { validateOrderRequest, hasErrors } from './order';
-export { validateImageURL, validateImageList } from './image';
+export { validateImageURL, validateImageList, validateImageFile } from './image';
 export { validateLocation, isValidLocation } from './location';
 export { validateEthioPhone, isValidPhone, isValidEmail, isValidPrice, isValidImageURL } from './common';
 

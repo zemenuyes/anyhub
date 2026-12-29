@@ -35,8 +35,10 @@ export interface PaymentPricing {
   pricing: {
     seller_gold_price_etb: number;
     seller_premium_price_etb: number;
+    seller_ultra_price_etb: number;
     buyer_gold_price_etb: number;
     buyer_premium_price_etb: number;
+    buyer_ultra_price_etb: number;
     listing_fee_etb: number;
   };
   operating_mode: 'demo' | 'production';
@@ -59,7 +61,7 @@ export interface PaymentProviderConfig {
 export interface UpgradeKYCRequirements {
   track: 'seller' | 'buyer';
   current_tier: string;
-  target_tier: 'gold' | 'premium';
+  target_tier: 'gold' | 'premium' | 'ultra';
   account_phone: string;
   requires_national_id: boolean;
   has_verified_national_id: boolean;
